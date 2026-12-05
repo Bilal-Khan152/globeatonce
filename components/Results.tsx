@@ -1,0 +1,380 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
+import { Button, InputNumber } from "antd";
+import { useDispatch, useSelector } from "react-redux";
+import { DAY_NAMES, findCountry } from "@/lib/data";
+import { AppDispatch, RootState, backToEntry } from "@/lib/store";
+import {
+  formatClock,
+  formatDateLine,
+  formatGap,
+  formatOffset,
+  formatShort,
+  gapHours,
+  nextClockChange,
+  offsetMinutes,
+  overlapStrip,
+  statusNow,
+  zonedParts,
+  zonedTimeToUtc,
+} from "@/lib/time";
+
+interface Holiday {
+  date: string;
+  name: string;
+  localName?: string;
+}
+interface LongWeekend {
+  startDate: string;
+  endDate: string;
+  dayCount: number;
+}
+import { EXTRAS } from "@/lib/data";
+
+function daysUntil(dateStr: string, now: Date): number {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const target = Date.UTC(y, m - 1, d);
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return Math.round((target - today) / 86400000);
+}
+
+export default function Results() {
+  const dispatch = useDispatch<AppDispatch>();
+  const place = useSelector((s: RootState) => s.place);
+  const country = findCountry(place.countryCode);
+  const weekend = country?.weekend ?? [0, 6];
+
+  const [now, setNow] = useState(() => new Date());
+  const [workStart, setWorkStart] = useState(place.workStart);
+  const [workEnd, setWorkEnd] = useState(place.workEnd);
+  const [holidays, setHolidays] = useState<Holiday[] | null>(null);
+  const [holidayError, setHolidayError] = useState(false);
+  const [longWeekends, setLongWeekends] = useState<LongWeekend[]>([]);
+  const extras = EXTRAS[place.countryCode];
+
+  const visitorTz = useMemo(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+    [],
+  );
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    const year = new Date().getFullYear();
+    fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/${place.countryCode}`)
+      .then((r) => {
+        if (!r.ok) throw new Error("no holidays");
+        return r.json();
+      })
+      .then((data: Holiday[]) => {
+        if (alive) setHolidays(Array.isArray(data) ? data : []);
+      })
+      .catch(() => alive && setHolidayError(true));
+    fetch(`https://date.nager.at/api/v3/LongWeekend/${year}/${place.countryCode}`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: LongWeekend[]) => {
+        if (alive && Array.isArray(data)) setLongWeekends(data);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [place.countryCode]);
+
+  const status = statusNow(place.tz, now, weekend, workStart, workEnd);
+  const gap = gapHours(place.tz, visitorTz, now);
+  const change = useMemo(() => nextClockChange(place.tz, now), [place.tz, now]);
+  const changeGap = change
+    ? (change.afterOffset - offsetMinutes(visitorTz, change.date)) / 60
+    : null;
+  const strip = useMemo(
+    () =>
+      overlapStrip(place.tz, visitorTz, now, weekend, [0, 6], workStart, workEnd),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [place.tz, visitorTz, workStart, workEnd],
+  );
+  const overlapRanges = useMemo(() => {
+    const ranges: string[] = [];
+    let start: number | null = null;
+    for (let i = 0; i <= strip.length; i++) {
+      const on = i < strip.length && strip[i].overlap;
+      if (on && start === null) start = i;
+      if (!on && start !== null) {
+        const a = strip[start].startUtc;
+        const b = strip[i - 1].startUtc.getTime() + 30 * 60000;
+        ranges.push(
+          `${formatShort(place.tz, a)} → ${formatClock(visitorTz, new Date(b))} your time`,
+        );
+        start = null;
+      }
+    }
+    return ranges;
+  }, [strip, place.tz, visitorTz]);
+
+  const todayStr = (() => {
+    const p = zonedParts(place.tz, now);
+    return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+  })();
+  const todayHoliday = holidays?.find((h) => h.date === todayStr);
+  const upcoming = (holidays ?? [])
+    .filter((h) => daysUntil(h.date, now) >= 0)
+    .slice(0, 5);
+  const nextLongWeekend = longWeekends.find((lw) => daysUntil(lw.startDate, now) >= -3);
+
+  const sharePreview = (() => {
+    const p = zonedParts(place.tz, now);
+    const startUtc = zonedTimeToUtc(place.tz, p.year, p.month, p.day, 9, 0);
+    const endUtc = zonedTimeToUtc(place.tz, p.year, p.month, p.day, 18, 0);
+    return `09:00–18:00 in ${place.cityName} today is ${formatClock(visitorTz, startUtc)}–${formatClock(visitorTz, endUtc)} in your time (${visitorTz.replace("_", " ")}).`;
+  })();
+
+  const flagUrl = `https://flagcdn.com/w320/${place.countryCode.toLowerCase()}.png`;
+
+  return (
+    <div className="mx-auto w-full max-w-5xl">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="kicker" style={{ color: "var(--accent)" }}>
+            The page for {place.label ? `${place.label} — ` : ""}{place.cityName}
+          </p>
+          <h2 className="font-serif-d text-4xl sm:text-5xl font-black leading-none mt-1">
+            {place.cityName}, {place.countryName}
+          </h2>
+        </div>
+        <Button onClick={() => dispatch(backToEntry())}>← Check another place</Button>
+      </div>
+
+      {/* masthead ticket */}
+      <section className="card stub mt-6 p-6 sm:p-8">
+        <div className="flex flex-wrap items-center gap-6">
+          <Image
+            src={flagUrl}
+            alt={`Flag of ${place.countryName}`}
+            width={112}
+            height={84}
+            className="border-[1.5px] border-black object-cover"
+            style={{ width: 112, height: "auto" }}
+            unoptimized
+          />
+          <div className="min-w-[240px]">
+            <p className="kicker">Local time now — {formatOffset(offsetMinutes(place.tz, now))}</p>
+            <p className="font-mono-d text-5xl sm:text-6xl font-bold leading-none mt-1">
+              {formatClock(place.tz, now)}
+            </p>
+            <p className="font-serif-d italic text-lg mt-2">{formatDateLine(place.tz, now)}</p>
+          </div>
+          <div className="ml-auto text-right">
+            <p className="kicker">Standing there</p>
+            <p
+              className="font-serif-d text-3xl font-black mt-1"
+              style={{ color: status === "Working" ? "#1d7a35" : "var(--accent)" }}
+            >
+              {status}
+            </p>
+            <p className="font-mono-d mt-1">{formatGap(gap)}</p>
+            <p className="text-sm opacity-70">your clock: {formatClock(visitorTz, now)}</p>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid gap-6 mt-6 md:grid-cols-2">
+        {/* working week */}
+        <section className="card p-6">
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 01 — The working week</p>
+          <h3 className="font-serif-d text-2xl font-black mt-1">When they work, when they rest</h3>
+          <p className="mt-3">
+            Weekend:{" "}
+            <strong>{weekend.map((d) => DAY_NAMES[d]).join(" & ") || "—"}</strong>
+          </p>
+          <div className="flex items-center gap-2 mt-3 flex-wrap">
+            <span>Typical hours:</span>
+            <InputNumber min={0} max={23} value={workStart} onChange={(v) => setWorkStart(v ?? 9)} />
+            <span>to</span>
+            <InputNumber min={1} max={24} value={workEnd} onChange={(v) => setWorkEnd(v ?? 17)} />
+            <span className="text-sm opacity-70">(change them if your client keeps different hours)</span>
+          </div>
+          <div className="flex gap-1 mt-4" aria-hidden>
+            {DAY_NAMES.map((d, i) => (
+              <div
+                key={d}
+                className="flex-1 text-center py-2 border-[1.5px] border-black font-mono-d text-xs"
+                style={{
+                  background: weekend.includes(i) ? "var(--accent-soft)" : "var(--paper-card)",
+                  fontWeight: weekend.includes(i) ? 700 : 400,
+                }}
+              >
+                {d.slice(0, 3)}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* clock change */}
+        <section className="card p-6">
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 02 — The moving clock</p>
+          <h3 className="font-serif-d text-2xl font-black mt-1">Next clock change</h3>
+          {change ? (
+            <>
+              <p className="mt-3">
+                On{" "}
+                <strong>
+                  {change.date.toLocaleDateString("en-GB", {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </strong>{" "}
+                the clock in {place.cityName} moves{" "}
+                {change.afterOffset > change.beforeOffset ? "one hour forward" : "one hour back"} (
+                {formatOffset(change.beforeOffset)} → {formatOffset(change.afterOffset)}).
+              </p>
+              <p className="mt-2">
+                After that day the gap becomes{" "}
+                <strong>
+                  {changeGap === null
+                    ? "—"
+                    : `${Math.abs(changeGap)}h ${changeGap >= 0 ? "ahead of you" : "behind you"}`}
+                </strong>
+                . Recurring calls shift with it.
+              </p>
+            </>
+          ) : (
+            <p className="mt-3">
+              No clock change in the next 12 months. The time in {place.cityName} stays{" "}
+              {formatOffset(offsetMinutes(place.tz, now))} all year — the gap only moves when{" "}
+              <em>your</em> clock moves.
+            </p>
+          )}
+        </section>
+
+        {/* holidays */}
+        <section className="card p-6">
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 03 — Days off</p>
+          <h3 className="font-serif-d text-2xl font-black mt-1">Public holidays</h3>
+          {holidayError ? (
+            <p className="mt-3">
+              Holiday data is not available for {place.countryName} yet. This is on our list to
+              fix properly rather than guess — no made-up dates here.
+            </p>
+          ) : holidays === null ? (
+            <p className="mt-3 font-mono-d">Looking up the holiday ledger…</p>
+          ) : (
+            <>
+              {todayHoliday ? (
+                <p
+                  className="mt-3 p-3 border-[1.5px] border-black font-semibold"
+                  style={{ background: "var(--accent-soft)" }}
+                >
+                  Today is a holiday there: {todayHoliday.name}. Expect a slow reply.
+                </p>
+              ) : (
+                <p className="mt-3">Today is not a public holiday there.</p>
+              )}
+              <ul className="mt-3 space-y-2">
+                {upcoming.map((h) => (
+                  <li key={h.date} className="flex justify-between gap-3 border-b border-dashed pb-1" style={{ borderColor: "var(--rule)" }}>
+                    <span>
+                      <strong>{h.name}</strong>
+                      <span className="opacity-60"> — {h.date}</span>
+                    </span>
+                    <span className="font-mono-d whitespace-nowrap">
+                      {daysUntil(h.date, now) === 0 ? "today" : `in ${daysUntil(h.date, now)}d`}
+                    </span>
+                  </li>
+                ))}
+                {upcoming.length === 0 && <li>No more listed holidays this year.</li>}
+              </ul>
+              {nextLongWeekend && (
+                <p className="mt-3 text-sm">
+                  Next long weekend there: {nextLongWeekend.dayCount} days,{" "}
+                  {nextLongWeekend.startDate} → {nextLongWeekend.endDate}.
+                </p>
+              )}
+              <p className="mt-2 text-xs opacity-60">Source: Nager.Date public holiday data.</p>
+            </>
+          )}
+        </section>
+
+        {/* best time to call */}
+        <section className="card p-6">
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 04 — Meeting ground</p>
+          <h3 className="font-serif-d text-2xl font-black mt-1">Best time to call</h3>
+          <p className="mt-3 text-sm">
+            Today in {place.cityName}, half hour by half hour. Filled blocks are working hours on
+            both sides at once.
+          </p>
+          <div className="flex flex-wrap gap-[2px] mt-3">
+            {strip.map((s, i) => (
+              <div
+                key={i}
+                title={formatShort(place.tz, s.startUtc)}
+                style={{
+                  width: 14,
+                  height: 26,
+                  background: s.overlap ? "var(--accent)" : "transparent",
+                  border: "1px solid rgba(28,25,23,0.6)",
+                }}
+              />
+            ))}
+          </div>
+          <div className="flex justify-between font-mono-d text-xs mt-1 opacity-70">
+            <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+          </div>
+          {overlapRanges.length > 0 ? (
+            <ul className="mt-3 space-y-1">
+              {overlapRanges.map((r) => (
+                <li key={r} className="font-mono-d text-sm">{r}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3">
+              No overlap between {workStart}:00–{workEnd}:00 there and 9:00–17:00 your time today —
+              someone has to bend a little.
+            </p>
+          )}
+        </section>
+
+        {/* country extras */}
+        <section className="card-dashed p-6">
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 05 — Almanac entry</p>
+          <h3 className="font-serif-d text-2xl font-black mt-1">{place.countryName}, in brief</h3>
+          {extras ? (
+            <dl className="mt-3 space-y-1">
+              <div><dt className="inline font-semibold">Capital: </dt><dd className="inline">{extras.capital}</dd></div>
+              <div><dt className="inline font-semibold">Currency: </dt><dd className="inline">{extras.currency}</dd></div>
+              <div><dt className="inline font-semibold">Languages: </dt><dd className="inline">{extras.languages}</dd></div>
+              <div><dt className="inline font-semibold">Calling code: </dt><dd className="inline">{extras.callingCode}</dd></div>
+              <div><dt className="inline font-semibold">Time zone: </dt><dd className="inline font-mono-d">{place.tz}</dd></div>
+            </dl>
+          ) : (
+            <p className="mt-3">No almanac entry for this country yet.</p>
+          )}
+          <p className="mt-2 text-xs opacity-60">Built-in almanac data.</p>
+        </section>
+
+        {/* share preview */}
+        <section className="card-dashed p-6">
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 06 — For your client</p>
+          <h3 className="font-serif-d text-2xl font-black mt-1">Share-page preview</h3>
+          <p className="mt-3 font-serif-d italic text-lg leading-snug">“{sharePreview}”</p>
+          <p className="mt-2 text-sm opacity-70">
+            This is the wording a client would see on your share page, so nobody has to do time
+            maths in a chat thread again.
+          </p>
+        </section>
+      </div>
+
+      <p className="mt-8 text-center text-sm opacity-70">
+        Coming later, once the data is right and not before: state-level holidays, alerts before a
+        holiday or a clock change, and local events. No placeholders pretending to be real data.
+      </p>
+    </div>
+  );
+}
