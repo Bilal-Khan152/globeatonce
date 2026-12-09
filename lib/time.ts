@@ -1,6 +1,8 @@
 // All time maths runs in the browser on top of the IANA time zone database,
 // which every browser already ships and exposes through Intl. No backend.
 
+import type { HourCycle } from "./store";
+
 export interface ZonedParts {
   year: number;
   month: number; // 1-12
@@ -69,7 +71,16 @@ export function formatGap(gap: number): string {
   return gap > 0 ? `${txt} ahead of you` : `${txt} behind you`;
 }
 
-export function formatClock(tz: string, date: Date): string {
+export function formatClock(tz: string, date: Date, cycle: HourCycle = "h23"): string {
+  if (cycle === "h12") {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h12",
+    }).format(date);
+  }
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: tz,
     hour: "2-digit",
@@ -89,7 +100,18 @@ export function formatDateLine(tz: string, date: Date): string {
   }).format(date);
 }
 
-export function formatShort(tz: string, date: Date): string {
+export function formatShort(tz: string, date: Date, cycle: HourCycle = "h23"): string {
+  if (cycle === "h12") {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h12",
+    }).format(date);
+  }
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: tz,
     weekday: "short",
@@ -195,6 +217,12 @@ export function overlapStrip(
   return slots;
 }
 
-export function hourLabel(h: number): string {
+export function hourLabel(h: number, cycle: HourCycle = "h23"): string {
+  if (cycle === "h12") {
+    const hh = ((h % 24) + 24) % 24;
+    const suffix = hh < 12 ? "AM" : "PM";
+    const h12 = hh % 12 === 0 ? 12 : hh % 12;
+    return `${h12} ${suffix}`;
+  }
   return `${String(h).padStart(2, "0")}:00`;
 }

@@ -13,6 +13,7 @@ import {
   formatOffset,
   formatShort,
   gapHours,
+  hourLabel,
   nextClockChange,
   offsetMinutes,
   overlapStrip,
@@ -65,6 +66,7 @@ function daysUntil(dateStr: string, now: Date): number {
 export default function Results() {
   const dispatch = useDispatch<AppDispatch>();
   const place = useSelector((s: RootState) => s.place);
+  const hourCycle = useSelector((s: RootState) => s.prefs.hourCycle);
   const country = findCountry(place.countryCode);
   const weekend = country?.weekend ?? [0, 6];
 
@@ -235,13 +237,13 @@ export default function Results() {
         const a = strip[start].startUtc;
         const b = strip[i - 1].startUtc.getTime() + 30 * 60000;
         ranges.push(
-          `${formatShort(place.tz, a)} → ${formatClock(visitorTz, new Date(b))} your time`,
+          `${formatShort(place.tz, a, hourCycle)} → ${formatClock(visitorTz, new Date(b), hourCycle)} your time`,
         );
         start = null;
       }
     }
     return ranges;
-  }, [strip, place.tz, visitorTz]);
+  }, [strip, place.tz, visitorTz, hourCycle]);
 
   const todayStr = (() => {
     const p = zonedParts(place.tz, now);
@@ -257,7 +259,7 @@ export default function Results() {
     const p = zonedParts(place.tz, now);
     const startUtc = zonedTimeToUtc(place.tz, p.year, p.month, p.day, 9, 0);
     const endUtc = zonedTimeToUtc(place.tz, p.year, p.month, p.day, 18, 0);
-    return `09:00–18:00 in ${place.cityName} today is ${formatClock(visitorTz, startUtc)}–${formatClock(visitorTz, endUtc)} in your time (${visitorTz.replace("_", " ")}).`;
+    return `${hourLabel(9, hourCycle)}–${hourLabel(18, hourCycle)} in ${place.cityName} today is ${formatClock(visitorTz, startUtc, hourCycle)}–${formatClock(visitorTz, endUtc, hourCycle)} in your time (${visitorTz.replace("_", " ")}).`;
   })();
 
   const flagUrl = `https://flagcdn.com/w320/${place.countryCode.toLowerCase()}.png`;
@@ -291,7 +293,7 @@ export default function Results() {
           <div className="min-w-[240px]">
             <p className="kicker">Local time now — {formatOffset(offsetMinutes(place.tz, now))}</p>
             <p className="font-mono-d text-5xl sm:text-6xl font-bold leading-none mt-1">
-              {formatClock(place.tz, now)}
+              {formatClock(place.tz, now, hourCycle)}
             </p>
             <p className="font-serif-d italic text-lg mt-2">{formatDateLine(place.tz, now)}</p>
           </div>
@@ -304,7 +306,7 @@ export default function Results() {
               {status}
             </p>
             <p className="font-mono-d mt-1">{formatGap(gap)}</p>
-            <p className="text-sm opacity-70">your clock: {formatClock(visitorTz, now)}</p>
+            <p className="text-sm opacity-70">your clock: {formatClock(visitorTz, now, hourCycle)}</p>
           </div>
         </div>
       </section>
@@ -441,7 +443,7 @@ export default function Results() {
             {strip.map((s, i) => (
               <div
                 key={i}
-                title={formatShort(place.tz, s.startUtc)}
+                title={formatShort(place.tz, s.startUtc, hourCycle)}
                 style={{
                   width: 14,
                   height: 26,
@@ -452,7 +454,11 @@ export default function Results() {
             ))}
           </div>
           <div className="flex justify-between font-mono-d text-xs mt-1 opacity-70">
-            <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+            <span>{hourLabel(0, hourCycle)}</span>
+            <span>{hourLabel(6, hourCycle)}</span>
+            <span>{hourLabel(12, hourCycle)}</span>
+            <span>{hourLabel(18, hourCycle)}</span>
+            <span>{hourLabel(24, hourCycle)}</span>
           </div>
           {overlapRanges.length > 0 ? (
             <ul className="mt-3 space-y-1">
@@ -462,7 +468,7 @@ export default function Results() {
             </ul>
           ) : (
             <p className="mt-3">
-              No overlap between {workStart}:00–{workEnd}:00 there and 9:00–17:00 your time today —
+              No overlap between {hourLabel(workStart, hourCycle)}–{hourLabel(workEnd, hourCycle)} there and {hourLabel(9, hourCycle)}–{hourLabel(17, hourCycle)} your time today —
               someone has to bend a little.
             </p>
           )}

@@ -1,0 +1,46 @@
+"use client";
+
+import { useDispatch, useSelector } from "react-redux";
+import { AppDispatch, HourCycle, RootState, setHourCycle } from "@/lib/store";
+
+/**
+ * Masthead 12h | 24h segmented switch, styled to the printed-atlas theme:
+ * ink border, hard shadow, burnt-orange fill on the active side.
+ */
+export default function HourCycleToggle() {
+  const dispatch = useDispatch<AppDispatch>();
+  const cycle = useSelector((s: RootState) => s.prefs.hourCycle);
+
+  const options: { value: HourCycle; label: string }[] = [
+    { value: "h12", label: "12h" },
+    { value: "h23", label: "24h" },
+  ];
+
+  return (
+    <div
+      className="flex border-[1.5px] border-black"
+      role="group"
+      aria-label="Time format"
+      style={{ boxShadow: "3px 3px 0 rgba(28, 25, 23, 0.85)" }}
+    >
+      {options.map((o) => {
+        const active = cycle === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => dispatch(setHourCycle(o.value))}
+            className="font-mono-d px-3 py-1.5 text-xs font-bold tracking-widest cursor-pointer"
+            style={{
+              background: active ? "var(--accent)" : "var(--paper-card)",
+              color: active ? "var(--paper-card)" : "var(--ink)",
+            }}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

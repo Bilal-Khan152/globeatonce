@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Image from "next/image";
 import { useDispatch, useSelector } from "react-redux";
 import EntryForm from "@/components/EntryForm";
+import HourCycleToggle from "@/components/HourCycleToggle";
 import Loader from "@/components/Loader";
 import Results from "@/components/Results";
 import { AppDispatch, RootState, showResults } from "@/lib/store";
@@ -22,9 +23,12 @@ export default function Home() {
   return (
     <main className="min-h-screen px-4 py-8 sm:px-8">
       <header className="mx-auto max-w-5xl">
-        <div className="flex items-baseline justify-between pb-2">
+        <div className="flex items-center justify-between gap-3 pb-2">
           <span className="kicker">Est. for people who work across clocks</span>
-          <span className="kicker hidden sm:block">Vol. 1 — The World Atlas</span>
+          <div className="flex items-center gap-4">
+            <span className="kicker hidden sm:block">Vol. 1 — The World Atlas</span>
+            <HourCycleToggle />
+          </div>
         </div>
         <div className="mt-4 flex items-center gap-4 sm:gap-5">
           <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15 sm:h-24 sm:w-24">

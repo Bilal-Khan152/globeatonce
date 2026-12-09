@@ -47,7 +47,49 @@ const placeSlice = createSlice({
 
 export const { setPlace, showResults, backToEntry, setWorkHours } = placeSlice.actions;
 
-export const store = configureStore({ reducer: { place: placeSlice.reducer } });
+// ---- user preferences -------------------------------------------------
+// The 12h/24h clock choice. Default 24h; persisted in localStorage so the
+// choice survives reloads (no wider persistence layer exists in this app,
+// so this one key is handled here, in the slice that owns it).
+
+export type HourCycle = "h12" | "h23";
+
+export interface PrefsState {
+  hourCycle: HourCycle;
+}
+
+const HOUR_CYCLE_KEY = "globeatonce:hourCycle";
+
+function loadHourCycle(): HourCycle {
+  if (typeof window === "undefined") return "h23";
+  try {
+    return window.localStorage.getItem(HOUR_CYCLE_KEY) === "h12" ? "h12" : "h23";
+  } catch {
+    return "h23";
+  }
+}
+
+const prefsSlice = createSlice({
+  name: "prefs",
+  initialState: { hourCycle: loadHourCycle() } as PrefsState,
+  reducers: {
+    setHourCycle(state, action: PayloadAction<HourCycle>) {
+      state.hourCycle = action.payload;
+      try {
+        window.localStorage.setItem(HOUR_CYCLE_KEY, action.payload);
+      } catch {
+        // Storage unavailable (private mode etc.) — the choice still
+        // applies for this session.
+      }
+    },
+  },
+});
+
+export const { setHourCycle } = prefsSlice.actions;
+
+export const store = configureStore({
+  reducer: { place: placeSlice.reducer, prefs: prefsSlice.reducer },
+});
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
