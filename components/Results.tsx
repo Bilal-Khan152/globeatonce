@@ -66,22 +66,64 @@ export default function Results() {
 
   useEffect(() => {
     let alive = true;
+    // Fetch the current year AND next year, merged, so "next holidays" keeps
+    // working across the year boundary (in December, January holidays show).
     const year = new Date().getFullYear();
-    fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/${place.countryCode}`)
-      .then((r) => {
-        if (!r.ok) throw new Error("no holidays");
-        return r.json();
-      })
-      .then((data: Holiday[]) => {
-        if (alive) setHolidays(Array.isArray(data) ? data : []);
-      })
-      .catch(() => alive && setHolidayError(true));
-    fetch(`https://date.nager.at/api/v3/LongWeekend/${year}/${place.countryCode}`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then((data: LongWeekend[]) => {
-        if (alive && Array.isArray(data)) setLongWeekends(data);
-      })
-      .catch(() => {});
+    const years = [year, year + 1];
+    const fetchList = async <T,>(url: string): Promise<T[] | null> => {
+      try {
+        const r = await fetch(url);
+        if (!r.ok) return null;
+        const data = await r.json();
+        return Array.isArray(data) ? (data as T[]) : null;
+      } catch {
+        return null;
+      }
+    };
+    (async () => {
+      const lists = await Promise.all(
+        years.map((y) =>
+          fetchList<Holiday>(
+            `https://date.nager.at/api/v3/PublicHolidays/${y}/${place.countryCode}`,
+          ),
+        ),
+      );
+      if (!alive) return;
+      const byKey = new Map<string, Holiday>();
+      let anyData = false;
+      for (const list of lists) {
+        if (!list) continue;
+        anyData = true;
+        for (const h of list) byKey.set(`${h.date}|${h.name}`, h);
+      }
+      if (!anyData) {
+        // Nothing for either year (e.g. PK, IN, AE in Nager.Date): stay honest.
+        setHolidayError(true);
+        setHolidays([]);
+      } else {
+        setHolidays(
+          [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date)),
+        );
+      }
+    })();
+    (async () => {
+      const lists = await Promise.all(
+        years.map((y) =>
+          fetchList<LongWeekend>(
+            `https://date.nager.at/api/v3/LongWeekend/${y}/${place.countryCode}`,
+          ),
+        ),
+      );
+      if (!alive) return;
+      const byKey = new Map<string, LongWeekend>();
+      for (const list of lists) {
+        if (!list) continue;
+        for (const lw of list) byKey.set(`${lw.startDate}|${lw.endDate}`, lw);
+      }
+      setLongWeekends(
+        [...byKey.values()].sort((a, b) => a.startDate.localeCompare(b.startDate)),
+      );
+    })();
     return () => {
       alive = false;
     };
@@ -237,12 +279,8 @@ export default function Results() {
               </p>
               <p className="mt-2">
                 After that day the gap becomes{" "}
-                <strong>
-                  {changeGap === null
-                    ? "—"
-                    : `${Math.abs(changeGap)}h ${changeGap >= 0 ? "ahead of you" : "behind you"}`}
-                </strong>
-                . Recurring calls shift with it.
+                <strong>{changeGap === null ? "—" : formatGap(changeGap)}</strong>. Recurring
+                calls shift with it.
               </p>
             </>
           ) : (
@@ -289,7 +327,7 @@ export default function Results() {
                     </span>
                   </li>
                 ))}
-                {upcoming.length === 0 && <li>No more listed holidays this year.</li>}
+                {upcoming.length === 0 && <li>No more listed holidays coming up.</li>}
               </ul>
               {nextLongWeekend && (
                 <p className="mt-3 text-sm">

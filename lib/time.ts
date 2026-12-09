@@ -62,9 +62,11 @@ export function gapHours(targetTz: string, visitorTz: string, date: Date): numbe
 
 export function formatGap(gap: number): string {
   if (gap === 0) return "same time as you";
-  const abs = Math.abs(gap);
-  const txt = Number.isInteger(abs) ? String(abs) : abs.toFixed(1);
-  return gap > 0 ? `${txt}h ahead of you` : `${txt}h behind you`;
+  const totalMinutes = Math.round(Math.abs(gap) * 60);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  const txt = h === 0 ? `${m}m` : m === 0 ? `${h}h` : `${h}h ${m}m`;
+  return gap > 0 ? `${txt} ahead of you` : `${txt} behind you`;
 }
 
 export function formatClock(tz: string, date: Date): string {
