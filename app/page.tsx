@@ -26,24 +26,26 @@ export default function Home() {
           <span className="kicker">Est. for people who work across clocks</span>
           <span className="kicker hidden sm:block">Vol. 1 — The World Atlas</span>
         </div>
-        <div className="mt-4 flex justify-center">
-          <div className="relative h-20 w-20 overflow-hidden rounded-full ring-1 ring-black/15 sm:h-24 sm:w-24">
+        <div className="mt-4 flex items-center gap-4 sm:gap-5">
+          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15 sm:h-24 sm:w-24">
             <Image
               src="/logo.webp"
               alt="Globe At Once logo"
               fill
               sizes="96px"
-              className="scale-[1.30] object-cover"
+              className="logo-rotate scale-[1.30] object-cover"
               priority
             />
           </div>
+          <div>
+            <h1 className="font-serif-d font-black leading-none text-5xl sm:text-7xl tracking-tight">
+              Globe<span style={{ color: "var(--accent)" }}> At Once</span>
+            </h1>
+            <p className="font-serif-d italic text-lg sm:text-xl mt-2">
+              Before you message them, know their time.
+            </p>
+          </div>
         </div>
-        <h1 className="font-serif-d font-black text-center leading-none mt-4 text-6xl sm:text-7xl tracking-tight">
-          Globe<span style={{ color: "var(--accent)" }}> At Once</span>
-        </h1>
-        <p className="font-serif-d italic text-center text-lg sm:text-xl mt-2">
-          Before you message them, know their time.
-        </p>
         <div className="rule-double mt-4" />
       </header>
 
