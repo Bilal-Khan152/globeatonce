@@ -32,6 +32,7 @@ interface LongWeekend {
   dayCount: number;
 }
 import { EXTRAS } from "@/lib/data";
+import { HOLIDAYS_BACKUP } from "@/lib/holidays-backup";
 
 function daysUntil(dateStr: string, now: Date): number {
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -51,6 +52,7 @@ export default function Results() {
   const [workEnd, setWorkEnd] = useState(place.workEnd);
   const [holidays, setHolidays] = useState<Holiday[] | null>(null);
   const [holidayError, setHolidayError] = useState(false);
+  const [holidaySource, setHolidaySource] = useState<"nager" | "google">("nager");
   const [longWeekends, setLongWeekends] = useState<LongWeekend[]>([]);
   const extras = EXTRAS[place.countryCode];
 
@@ -81,6 +83,18 @@ export default function Results() {
       }
     };
     (async () => {
+      // Backup source: for the countries Nager.Date returns nothing for
+      // (PK, IN, AE, SA, QA, KW, TH, MY, NP, IL), holidays come from the
+      // embedded Google public holiday calendar data instead. Nager.Date
+      // stays the primary source for every other country.
+      const backup = HOLIDAYS_BACKUP[place.countryCode];
+      if (backup && backup.length > 0) {
+        setHolidaySource("google");
+        setHolidays(
+          [...backup].sort((a, b) => a.date.localeCompare(b.date)),
+        );
+        return;
+      }
       const lists = await Promise.all(
         years.map((y) =>
           fetchList<Holiday>(
@@ -107,6 +121,12 @@ export default function Results() {
       }
     })();
     (async () => {
+      // No long-weekend data exists for the backup-source countries (it is a
+      // Nager.Date product), so skip the fetch there rather than fake it.
+      if (HOLIDAYS_BACKUP[place.countryCode]?.length) {
+        setLongWeekends([]);
+        return;
+      }
       const lists = await Promise.all(
         years.map((y) =>
           fetchList<LongWeekend>(
@@ -335,7 +355,12 @@ export default function Results() {
                   {nextLongWeekend.startDate} → {nextLongWeekend.endDate}.
                 </p>
               )}
-              <p className="mt-2 text-xs opacity-60">Source: Nager.Date public holiday data.</p>
+              <p className="mt-2 text-xs opacity-60">
+                Source:{" "}
+                {holidaySource === "google"
+                  ? "Google public holiday calendar data (backup source — Nager.Date has no holiday data for this country)."
+                  : "Nager.Date public holiday data."}
+              </p>
             </>
           )}
         </section>
