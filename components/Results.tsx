@@ -33,6 +33,27 @@ interface LongWeekend {
 }
 import { EXTRAS } from "@/lib/data";
 import { HOLIDAYS_BACKUP } from "@/lib/holidays-backup";
+import { TZ_TO_COUNTRY } from "@/lib/tz-country";
+
+/** Rates: big ones get 2 decimals, small ones keep enough significant
+ *  decimals that a tiny rate never rounds to 0. */
+function formatRate(x: number): string {
+  if (!Number.isFinite(x) || x <= 0) return "—";
+  if (x >= 100)
+    return x.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  if (x >= 1) return String(Number(x.toFixed(4)));
+  return String(Number(x.toPrecision(4)));
+}
+
+function formatMoney(x: number): string {
+  return x.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
 
 function daysUntil(dateStr: string, now: Date): number {
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -54,6 +75,10 @@ export default function Results() {
   const [holidayError, setHolidayError] = useState(false);
   const [holidaySource, setHolidaySource] = useState<"nager" | "google">("nager");
   const [longWeekends, setLongWeekends] = useState<LongWeekend[]>([]);
+  const [rates, setRates] = useState<Record<string, number> | null>(null);
+  const [rateUpdated, setRateUpdated] = useState<string | null>(null);
+  const [rateFailed, setRateFailed] = useState(false);
+  const [convAmount, setConvAmount] = useState<number>(100);
   const extras = EXTRAS[place.countryCode];
 
   const visitorTz = useMemo(
@@ -61,9 +86,48 @@ export default function Results() {
     [],
   );
 
+  // The browser tells us only the visitor's time zone. The zone-to-country
+  // map turns that into their country, and the almanac data into their
+  // currency — the two things the converter inside the almanac box needs.
+  const visitorCountryCode = TZ_TO_COUNTRY[visitorTz];
+  const visitorCurrency = visitorCountryCode
+    ? EXTRAS[visitorCountryCode]?.currencyCode || undefined
+    : undefined;
+  const selectedCurrency = extras?.currencyCode || undefined;
+
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    // Exchange rates, fetched once per results page from the free no-key
+    // open.er-api.com endpoint (CORS-enabled, base USD). A failure only
+    // affects the converter section of the almanac box, never the page.
+    let alive = true;
+    (async () => {
+      try {
+        const r = await fetch("https://open.er-api.com/v6/latest/USD");
+        if (!r.ok) throw new Error("rate fetch failed");
+        const data = await r.json();
+        if (!alive) return;
+        if (data?.result === "success" && data.rates) {
+          setRates(data.rates as Record<string, number>);
+          setRateUpdated(
+            typeof data.time_last_update_utc === "string"
+              ? data.time_last_update_utc
+              : null,
+          );
+        } else {
+          setRateFailed(true);
+        }
+      } catch {
+        if (alive) setRateFailed(true);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -418,6 +482,65 @@ export default function Results() {
             </dl>
           ) : (
             <p className="mt-3">No almanac entry for this country yet.</p>
+          )}
+          {extras && selectedCurrency && visitorCurrency && (
+            <div
+              className="mt-4 pt-3 border-t border-dashed"
+              style={{ borderColor: "var(--rule)" }}
+            >
+              <p className="kicker" style={{ color: "var(--accent)" }}>
+                In your money — {visitorCurrency}
+              </p>
+              {selectedCurrency === visitorCurrency ? (
+                <p className="mt-2">
+                  Same currency as yours ({selectedCurrency}) — nothing to
+                  convert.
+                </p>
+              ) : rateFailed ||
+                (rates && (!rates[selectedCurrency] || !rates[visitorCurrency])) ? (
+                <p className="mt-2">Exchange rate not available right now.</p>
+              ) : !rates ? (
+                <p className="mt-2 font-mono-d">
+                  Looking up today&rsquo;s exchange rate…
+                </p>
+              ) : (
+                <>
+                  <p className="mt-2 font-mono-d">
+                    1 {selectedCurrency} ={" "}
+                    {formatRate(rates[visitorCurrency] / rates[selectedCurrency])}{" "}
+                    {visitorCurrency}
+                  </p>
+                  <p className="font-mono-d">
+                    1 {visitorCurrency} ={" "}
+                    {formatRate(rates[selectedCurrency] / rates[visitorCurrency])}{" "}
+                    {selectedCurrency}
+                  </p>
+                  <div className="flex items-center gap-2 mt-3 flex-wrap">
+                    <InputNumber
+                      min={0}
+                      value={convAmount}
+                      onChange={(v) => setConvAmount(v ?? 0)}
+                    />
+                    <span>{selectedCurrency} in your money:</span>
+                    <strong className="font-mono-d">
+                      {formatMoney(
+                        (convAmount || 0) *
+                          (rates[visitorCurrency] / rates[selectedCurrency]),
+                      )}{" "}
+                      {visitorCurrency}
+                    </strong>
+                  </div>
+                  <p className="mt-2 text-xs opacity-60">
+                    Market rate
+                    {rateUpdated
+                      ? `, updated ${new Date(rateUpdated).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`
+                      : ""}{" "}
+                    (open.er-api.com). Your bank or transfer service will give
+                    a little less.
+                  </p>
+                </>
+              )}
+            </div>
           )}
           <p className="mt-2 text-xs opacity-60">Built-in almanac data.</p>
         </section>
