@@ -56,13 +56,17 @@ body {
   text-transform: uppercase;
 }
 
-/* masthead logo: one slow, steady turn, forever */
+/* masthead logo: one slow, steady 3D turn on its vertical axis, like a globe */
+.logo-stage {
+  perspective: 600px;
+}
 .logo-rotate {
+  transform-style: preserve-3d;
   animation: logo-rotate 30s linear infinite;
 }
 @keyframes logo-rotate {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(360deg); }
 }
 
 /* ---------- custom loader: an orrery clock ---------- */

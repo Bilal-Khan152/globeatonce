@@ -31,7 +31,7 @@ export default function Home() {
           </div>
         </div>
         <div className="mt-4 flex items-center gap-4 sm:gap-5">
-          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15 sm:h-24 sm:w-24">
+          <div className="logo-stage relative h-20 w-20 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15 sm:h-24 sm:w-24">
             <Image
               src="/logo.webp"
               alt="Globe At Once logo"
