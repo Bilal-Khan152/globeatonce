@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Image from "next/image";
 import { useDispatch, useSelector } from "react-redux";
 import EntryForm from "@/components/EntryForm";
 import Loader from "@/components/Loader";
@@ -21,9 +22,21 @@ export default function Home() {
   return (
     <main className="min-h-screen px-4 py-8 sm:px-8">
       <header className="mx-auto max-w-5xl">
-        <div className="flex items-baseline justify-between border-b-[3px] border-black pb-2">
+        <div className="flex items-baseline justify-between pb-2">
           <span className="kicker">Est. for people who work across clocks</span>
           <span className="kicker hidden sm:block">Vol. 1 — The World Atlas</span>
+        </div>
+        <div className="mt-4 flex justify-center">
+          <div className="relative h-20 w-20 overflow-hidden rounded-full ring-1 ring-black/15 sm:h-24 sm:w-24">
+            <Image
+              src="/logo.webp"
+              alt="Globe At Once logo"
+              fill
+              sizes="96px"
+              className="scale-[1.30] object-cover"
+              priority
+            />
+          </div>
         </div>
         <h1 className="font-serif-d font-black text-center leading-none mt-4 text-6xl sm:text-7xl tracking-tight">
           Globe<span style={{ color: "var(--accent)" }}> At Once</span>
@@ -38,9 +51,7 @@ export default function Home() {
         {place.phase === "entry" && (
           <>
             <p className="mx-auto max-w-xl text-center mb-8">
-              You work with someone in another country. Is it morning there, or the middle of the
-              night? Is tomorrow a holiday? Does their clock jump next month and move your weekly
-              call? Pick their country and city — this page reads it all out for you.
+              Pick a country and city — see their time, date, holidays and money in one glance.
             </p>
             <EntryForm />
           </>
