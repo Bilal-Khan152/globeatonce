@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import Image from "next/image";
 import { useDispatch, useSelector } from "react-redux";
 import EntryForm from "@/components/EntryForm";
 import HourCycleToggle from "@/components/HourCycleToggle";
@@ -31,15 +30,16 @@ export default function Home() {
           </div>
         </div>
         <div className="mt-4 flex items-center gap-4 sm:gap-5">
-          <div className="logo-stage relative h-20 w-20 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15 sm:h-24 sm:w-24">
-            <Image
-              src="/logo.webp"
-              alt="Globe At Once logo"
-              fill
-              sizes="96px"
-              className="logo-rotate scale-[1.30] object-cover"
-              priority
-            />
+          <div
+            className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15 sm:h-24 sm:w-24"
+            role="img"
+            aria-label="Globe At Once logo"
+          >
+            <div className="logo-globe-strip" aria-hidden="true">
+              <div className="logo-globe-face" />
+              <div className="logo-globe-face" />
+            </div>
+            <div className="logo-globe-shade" aria-hidden="true" />
           </div>
           <div>
             <h1 className="font-serif-d font-black leading-none text-5xl sm:text-7xl tracking-tight">
