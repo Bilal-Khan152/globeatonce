@@ -21,7 +21,7 @@ const sans = Archivo({
 });
 
 export const metadata: Metadata = {
-  title: "ClientTime — know their time before you write",
+  title: "Globe At Once — know their time before you write",
   description:
     "Add a client's country and city. See their local time, holidays and clock changes at a glance.",
 };

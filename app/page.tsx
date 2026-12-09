@@ -23,10 +23,10 @@ export default function Home() {
       <header className="mx-auto max-w-5xl">
         <div className="flex items-baseline justify-between border-b-[3px] border-black pb-2">
           <span className="kicker">Est. for people who work across clocks</span>
-          <span className="kicker hidden sm:block">Vol. 1 — The Client Atlas</span>
+          <span className="kicker hidden sm:block">Vol. 1 — The World Atlas</span>
         </div>
         <h1 className="font-serif-d font-black text-center leading-none mt-4 text-6xl sm:text-7xl tracking-tight">
-          Client<span style={{ color: "var(--accent)" }}>Time</span>
+          Globe<span style={{ color: "var(--accent)" }}> At Once</span>
         </h1>
         <p className="font-serif-d italic text-center text-lg sm:text-xl mt-2">
           Before you message them, know their time.

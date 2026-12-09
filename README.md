@@ -1,4 +1,4 @@
-# ClientTime
+# Globe At Once
 
 I work with clients in other countries, and I kept making the same small mistakes. Messaging someone at what turned out to be 3 in the morning for them. Booking a call on their public holiday. A weekly call that suddenly moved an hour because their clock changed and mine did not.
 
@@ -8,16 +8,17 @@ The client name field is only a label for your own list. The country and city do
 
 ## What it does today
 
+- 214 countries and 305 cities to pick from, covering every time zone
 - Live local time and date for the city, ticking every second, with the UTC offset and the gap from your own time zone
 - A plain status: working, off work, likely asleep, or weekend
 - The country's weekend days and typical work hours (you can adjust the hours)
-- Public holidays from Nager.Date: whether today is one, the next few with a countdown, and long weekends where the data has them. If a country has no holiday data yet, the page says so instead of making dates up
+- Public holidays from Nager.Date: whether today is one, the next few with a countdown, and long weekends where the data has them. For the countries Nager.Date returns nothing for (Pakistan, India, the UAE and seven others), holiday data from Google's public holiday calendars is built in as a backup source. If a country has no holiday data yet, the page says so instead of making dates up
 - The next clock change, found by scanning the zone's real offset rules, and what the new gap will be after it
 - A half-hour strip of the day showing where working hours overlap, plus the overlap times in both zones
-- A short almanac entry for the country (capital, currency, languages, calling code), kept in the app as built-in almanac data
+- A short almanac entry for the country (capital, currency, languages, calling code), kept in the app as built-in almanac data. Inside the same box, a currency converter shows the selected country's money in your own currency at the live market rate
 - A preview of the share wording a client would see, converting your hours into their time
 
-Everything runs in the browser. There is no backend and no account. Times come from the IANA zone data built into the browser, holidays from the free Nager.Date API, country facts are embedded in the app (the free REST Countries API endpoints were deprecated, so the app no longer depends on them).
+Everything runs in the browser. There is no backend and no account. Times come from the IANA zone data built into the browser, holidays from the free Nager.Date API (with Google public holiday calendar data embedded as a backup for the countries it misses), exchange rates from the free open exchange-rate API at open.er-api.com, and country facts are embedded in the app (the free REST Countries API endpoints were deprecated, so the app no longer depends on them).
 
 Still to do, deliberately left out until the data is right: state-level holidays, alerts before holidays and clock changes, and local events.
 
