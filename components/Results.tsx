@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { Button, InputNumber } from "antd";
+import { Button, DatePicker, InputNumber } from "antd";
+import dayjs from "dayjs";
 import { useDispatch, useSelector } from "react-redux";
 import { DAY_NAMES, findCountry } from "@/lib/data";
 import { AppDispatch, RootState, backToEntry } from "@/lib/store";
@@ -675,14 +676,16 @@ export default function Results() {
           <div className="grid gap-x-10 gap-y-3 mt-3 sm:grid-cols-[auto_1fr]">
           <div>
             <label className="kicker block mb-2" htmlFor="future-date">Date</label>
-            <input
+            <DatePicker
               id="future-date"
-              type="date"
-              value={futureDate}
-              min={todayStr}
-              onChange={(e) => setFutureDate(e.target.value)}
-              className="border-[1.5px] px-3 py-2 font-mono-d"
-              style={{ background: "var(--paper-card)", borderColor: "var(--ink)", color: "var(--ink)" }}
+              value={dayjs(futureDate)}
+              format="DD MMM YYYY"
+              allowClear={false}
+              disabledDate={(d) => d.isBefore(dayjs(todayStr), "day")}
+              onChange={(d) => {
+                if (d) setFutureDate(d.format("YYYY-MM-DD"));
+              }}
+              className="almanac-datepicker"
             />
           </div>
           {future && (

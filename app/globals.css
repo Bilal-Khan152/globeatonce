@@ -285,3 +285,89 @@ input[type="checkbox"] {
   border-radius: 2px;
   box-shadow: 4px 4px 0 var(--shadow);
 }
+
+/* date picker: same ticket-stub treatment; every colour comes from the
+   theme variables, so the field and its popup follow light/dark */
+.almanac-datepicker.ant-picker {
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--paper-card);
+  box-shadow: 3px 3px 0 var(--shadow);
+  padding: 8px 12px;
+}
+.almanac-datepicker.ant-picker-focused {
+  border-color: var(--accent);
+  box-shadow: 3px 3px 0 var(--accent);
+}
+.almanac-datepicker .ant-picker-input > input {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 15px;
+  color: var(--ink);
+}
+.almanac-datepicker .ant-picker-suffix {
+  color: var(--accent);
+}
+.ant-picker-dropdown .ant-picker-panel-container {
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--paper-card);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+.ant-picker-dropdown .ant-picker-header {
+  border-bottom: 1px dashed var(--rule);
+  color: var(--ink);
+}
+.ant-picker-dropdown .ant-picker-header button {
+  color: var(--ink);
+}
+.ant-picker-dropdown .ant-picker-header-view button {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 700;
+  font-size: 16px;
+}
+.ant-picker-dropdown .ant-picker-header-view button:hover,
+.ant-picker-dropdown .ant-picker-header button:hover {
+  color: var(--accent);
+}
+.ant-picker-dropdown .ant-picker-content th {
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink);
+  opacity: 0.65;
+}
+.ant-picker-dropdown .ant-picker-cell {
+  font-family: var(--font-mono), monospace;
+  color: var(--ink);
+}
+.ant-picker-dropdown .ant-picker-cell .ant-picker-cell-inner {
+  border-radius: 2px;
+}
+.ant-picker-dropdown
+  .ant-picker-cell-in-view.ant-picker-cell-today
+  .ant-picker-cell-inner::before {
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+}
+.ant-picker-dropdown
+  .ant-picker-cell-in-view.ant-picker-cell-selected
+  .ant-picker-cell-inner {
+  background: var(--accent);
+  color: var(--paper-card);
+  font-weight: 700;
+}
+.ant-picker-dropdown
+  .ant-picker-cell-in-view:not(.ant-picker-cell-selected):not(
+    .ant-picker-cell-disabled
+  )
+  .ant-picker-cell-inner:hover {
+  background: var(--accent-soft);
+}
+.ant-picker-dropdown .ant-picker-footer {
+  border-top: 1px dashed var(--rule);
+}
+.ant-picker-dropdown .ant-picker-footer .ant-picker-now-btn {
+  font-family: var(--font-mono), monospace;
+  color: var(--accent) !important;
+}
