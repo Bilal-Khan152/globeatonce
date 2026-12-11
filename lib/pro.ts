@@ -399,42 +399,141 @@ function wrapIcs(lines: string[]): string {
   ].join("\r\n");
 }
 
-/** All-day calendar event for a public holiday. */
-export function buildHolidayIcs(args: {
+interface HolidayEventArgs {
   holidayName: string;
   dateStr: string;
   cityName: string;
   countryName: string;
   now?: Date;
-}): string {
-  const title = `${args.holidayName} — public holiday in ${args.countryName}`;
+}
+
+interface ClockChangeEventArgs {
+  cityName: string;
+  countryName: string;
+  change: ClockChange;
+  now?: Date;
+}
+
+/* One title/details per event, shared by the .ics file and the Google /
+   Outlook links so all three routes carry the same words and dates. */
+function holidayEvent(args: HolidayEventArgs) {
+  return {
+    title: `${args.holidayName} — public holiday in ${args.countryName}`,
+    details: `Public holiday in ${args.cityName}, ${args.countryName}. Added from Globe At Once.`,
+  };
+}
+
+function clockChangeEvent(args: ClockChangeEventArgs) {
+  const forward = args.change.afterOffset > args.change.beforeOffset;
+  return {
+    title: `Clock moves ${forward ? "forward" : "back"} in ${args.cityName}, ${args.countryName}`,
+    details: `The clock in ${args.cityName} moves one hour ${forward ? "forward" : "back"}. Recurring calls shift with it. Added from Globe At Once.`,
+    start: args.change.date,
+    end: new Date(args.change.date.getTime() + 3600000),
+  };
+}
+
+/** All-day calendar event for a public holiday. */
+export function buildHolidayIcs(args: HolidayEventArgs): string {
+  const ev = holidayEvent(args);
   return wrapIcs([
     `UID:globeatonce-holiday-${args.dateStr}-${args.countryName.replace(/\s+/g, "-").toLowerCase()}@globeatonce`,
     `DTSTAMP:${icsUtcStamp(args.now ?? new Date())}`,
     `DTSTART;VALUE=DATE:${icsDateOnly(args.dateStr)}`,
     `DTEND;VALUE=DATE:${icsDateOnly(nextDayStr(args.dateStr))}`,
-    `SUMMARY:${icsEscape(title)}`,
-    `DESCRIPTION:${icsEscape(`Public holiday in ${args.cityName}, ${args.countryName}. Added from Globe At Once.`)}`,
+    `SUMMARY:${icsEscape(ev.title)}`,
+    `DESCRIPTION:${icsEscape(ev.details)}`,
   ]);
 }
 
 /** Timed calendar event for a clock change (one hour, at the change). */
-export function buildClockChangeIcs(args: {
-  cityName: string;
-  countryName: string;
-  change: ClockChange;
-  now?: Date;
-}): string {
-  const forward = args.change.afterOffset > args.change.beforeOffset;
-  const title = `Clock moves ${forward ? "forward" : "back"} in ${args.cityName}, ${args.countryName}`;
+export function buildClockChangeIcs(args: ClockChangeEventArgs): string {
+  const ev = clockChangeEvent(args);
   return wrapIcs([
-    `UID:globeatonce-clock-${icsUtcStamp(args.change.date)}-${args.cityName.replace(/\s+/g, "-").toLowerCase()}@globeatonce`,
+    `UID:globeatonce-clock-${icsUtcStamp(ev.start)}-${args.cityName.replace(/\s+/g, "-").toLowerCase()}@globeatonce`,
     `DTSTAMP:${icsUtcStamp(args.now ?? new Date())}`,
-    `DTSTART:${icsUtcStamp(args.change.date)}`,
-    `DTEND:${icsUtcStamp(new Date(args.change.date.getTime() + 3600000))}`,
-    `SUMMARY:${icsEscape(title)}`,
-    `DESCRIPTION:${icsEscape(`The clock in ${args.cityName} moves one hour ${forward ? "forward" : "back"}. Recurring calls shift with it. Added from Globe At Once.`)}`,
+    `DTSTART:${icsUtcStamp(ev.start)}`,
+    `DTEND:${icsUtcStamp(ev.end)}`,
+    `SUMMARY:${icsEscape(ev.title)}`,
+    `DESCRIPTION:${icsEscape(ev.details)}`,
   ]);
+}
+
+/* One-tap web options next to the .ics download: Google Calendar template
+   link and Outlook compose deeplink, pre-filled with the same event. */
+export interface CalendarLinks {
+  google: string;
+  outlook: string;
+}
+
+function googleLink(title: string, details: string, dates: string): string {
+  const q = new URLSearchParams({
+    action: "TEMPLATE",
+    text: title,
+    dates,
+    details,
+  });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+
+function outlookLink(
+  title: string,
+  details: string,
+  startdt: string,
+  enddt: string,
+  allday: boolean,
+): string {
+  const q = new URLSearchParams({
+    path: "/calendar/action/compose",
+    rru: "addevent",
+    subject: title,
+    body: details,
+    startdt,
+    enddt,
+    allday: String(allday),
+  });
+  return `https://outlook.live.com/calendar/0/deeplink/compose?${q.toString()}`;
+}
+
+/** Google/Outlook links for the all-day holiday event. */
+export function holidayCalendarLinks(args: HolidayEventArgs): CalendarLinks {
+  const ev = holidayEvent(args);
+  const endStr = nextDayStr(args.dateStr);
+  return {
+    google: googleLink(
+      ev.title,
+      ev.details,
+      `${icsDateOnly(args.dateStr)}/${icsDateOnly(endStr)}`,
+    ),
+    outlook: outlookLink(
+      ev.title,
+      ev.details,
+      `${args.dateStr}T00:00:00`,
+      `${endStr}T00:00:00`,
+      true,
+    ),
+  };
+}
+
+/** Google/Outlook links for the timed clock-change event (UTC). */
+export function clockChangeCalendarLinks(
+  args: ClockChangeEventArgs,
+): CalendarLinks {
+  const ev = clockChangeEvent(args);
+  return {
+    google: googleLink(
+      ev.title,
+      ev.details,
+      `${icsUtcStamp(ev.start)}/${icsUtcStamp(ev.end)}`,
+    ),
+    outlook: outlookLink(
+      ev.title,
+      ev.details,
+      ev.start.toISOString().replace(/\.\d{3}Z$/, "Z"),
+      ev.end.toISOString().replace(/\.\d{3}Z$/, "Z"),
+      false,
+    ),
+  };
 }
 
 export function downloadIcs(filename: string, content: string): void {

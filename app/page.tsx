@@ -7,6 +7,7 @@ import HourCycleToggle from "@/components/HourCycleToggle";
 import Loader from "@/components/Loader";
 import Results from "@/components/Results";
 import SavedPlaces from "@/components/SavedPlaces";
+import ThemeToggle from "@/components/ThemeToggle";
 import { SAVED_EVENT, loadSaved, parseShareSearch } from "@/lib/pro";
 import {
   AppDispatch,
@@ -49,7 +50,7 @@ export default function Home() {
   }, [place.phase, dispatch]);
 
   return (
-    <main className="min-h-screen px-4 py-8 sm:px-8">
+    <main className="min-h-screen px-4 py-6 sm:px-8">
       <header className="mx-auto max-w-5xl">
         <div className="flex items-center justify-between gap-3 pb-2">
           <span className="kicker">Est. for people who work across clocks</span>
@@ -64,11 +65,13 @@ export default function Home() {
               Saved places{savedCount > 0 ? ` (${savedCount})` : ""}
             </button>
             <HourCycleToggle />
+            <ThemeToggle />
           </div>
         </div>
         <div className="mt-4 flex items-center gap-4 sm:gap-5">
           <div
-            className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full ring-1 ring-black/15 sm:h-24 sm:w-24"
+            className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full sm:h-24 sm:w-24"
+            style={{ boxShadow: "0 0 0 1px var(--rule)" }}
             role="img"
             aria-label="Globe At Once logo"
           >
@@ -90,10 +93,10 @@ export default function Home() {
         <div className="rule-double mt-4" />
       </header>
 
-      <div className="mt-10">
+      <div className="mt-7">
         {place.phase === "entry" && (
           <>
-            <p className="mx-auto max-w-xl text-center mb-8">
+            <p className="mx-auto max-w-xl text-center mb-6">
               Pick a country and city — see their time, date, holidays and money in one glance.
             </p>
             <EntryForm />
@@ -106,7 +109,7 @@ export default function Home() {
         {place.phase === "saved" && <SavedPlaces />}
       </div>
 
-      <footer className="mx-auto max-w-5xl mt-14">
+      <footer className="mx-auto max-w-5xl mt-10">
         <div className="rule-double pt-3 flex flex-wrap justify-between gap-2">
           <span className="kicker">Times: IANA zone data in your browser</span>
           <span className="kicker">Holidays: Nager.Date</span>

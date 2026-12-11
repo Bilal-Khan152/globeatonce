@@ -48,7 +48,7 @@ export default function EntryForm() {
 
   return (
     <div className="mx-auto w-full max-w-xl">
-      <div className="card stub p-7 sm:p-9">
+      <div className="card stub p-6 sm:p-7">
         <p className="kicker mb-2" style={{ color: "var(--accent)" }}>
           Entry № 1 — who are we checking on?
         </p>
@@ -58,7 +58,7 @@ export default function EntryForm() {
           <em className="font-semibold">That is all we ask.</em>
         </h2>
 
-        <div className="mt-7 space-y-5">
+        <div className="mt-5 space-y-4">
           <div>
             <label className="kicker block mb-2" htmlFor="country">
               Country
@@ -113,11 +113,11 @@ export default function EntryForm() {
 
           <div>
             <label className="kicker block mb-2" htmlFor="label">
-              Client name — optional, just a label
+              Name — optional, just a label
             </label>
             <Input
               id="label"
-              placeholder="e.g. John at Acme — only you see this"
+              placeholder="e.g. Sara in London — only you see this"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
             />
@@ -132,7 +132,7 @@ export default function EntryForm() {
               height: 54,
               fontWeight: 700,
               letterSpacing: "0.04em",
-              boxShadow: "4px 4px 0 rgba(28,25,23,0.9)",
+              boxShadow: "4px 4px 0 var(--shadow)",
             }}
           >
             READ THE PAGE →

@@ -176,14 +176,14 @@ export default function SavedPlaces() {
       </div>
 
       {saved.length === 0 ? (
-        <section className="card-dashed mt-6 p-6">
+        <section className="card-dashed mt-5 p-5">
           <p className="font-serif-d text-2xl font-black">Nothing saved yet.</p>
           <p className="mt-2">
             Check a place, tap <strong>Save this place</strong> — it lands here.
           </p>
         </section>
       ) : (
-        <div className="grid gap-6 mt-6 md:grid-cols-2">
+        <div className="grid gap-5 mt-5 md:grid-cols-2 items-start">
           {saved.map((p) => {
             const weekend = findCountry(p.countryCode)?.weekend ?? [0, 6];
             const status = statusNow(p.tz, now, weekend, p.workStart, p.workEnd);
@@ -192,7 +192,7 @@ export default function SavedPlaces() {
               (h) => h.date === todayStrIn(p.tz, now),
             );
             return (
-              <section key={p.id} className="card stub p-6">
+              <section key={p.id} className="card stub p-5">
                 <div className="flex items-start justify-between gap-3">
                   <button
                     type="button"
@@ -211,7 +211,7 @@ export default function SavedPlaces() {
                     Remove
                   </Button>
                 </div>
-                <p className="font-mono-d text-4xl font-bold leading-none mt-4">
+                <p className="font-mono-d text-4xl font-bold leading-none mt-3">
                   {formatClock(p.tz, now, hourCycle)}
                 </p>
                 <p className="font-serif-d italic mt-1">
@@ -221,7 +221,7 @@ export default function SavedPlaces() {
                   <span
                     className="font-serif-d text-xl font-black"
                     style={{
-                      color: status === "Working" ? "#1d7a35" : "var(--accent)",
+                      color: status === "Working" ? "var(--ok)" : "var(--accent)",
                     }}
                   >
                     {status}
@@ -239,7 +239,7 @@ export default function SavedPlaces() {
                         ? `Holiday today: ${todayHoliday.name}.`
                         : "No holiday today."}
                 </p>
-                <label className="flex items-center gap-2 mt-4 cursor-pointer">
+                <label className="flex items-center gap-2 mt-3 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={groupIds.includes(p.id)}
@@ -256,13 +256,13 @@ export default function SavedPlaces() {
       )}
 
       {/* group call time */}
-      <section className="card mt-6 p-6 sm:p-8">
+      <section className="card mt-5 p-5 sm:p-6">
         <p className="kicker" style={{ color: "var(--accent)" }}>
           Meeting ground — up to four places
         </p>
         <h3 className="font-serif-d text-3xl font-black mt-1">Group call time</h3>
 
-        <div className="flex flex-wrap items-center gap-2 mt-4">
+        <div className="flex flex-wrap items-center gap-2 mt-3">
           <span className="kicker">Add a place</span>
           <Select
             showSearch
@@ -333,7 +333,7 @@ export default function SavedPlaces() {
                     width: 14,
                     height: 26,
                     background: s.all ? "var(--accent)" : "transparent",
-                    border: "1px solid rgba(28,25,23,0.6)",
+                    border: "1px solid var(--box-border)",
                   }}
                 />
               ))}

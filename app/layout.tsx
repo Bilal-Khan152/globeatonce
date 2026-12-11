@@ -23,12 +23,23 @@ const sans = Archivo({
 export const metadata: Metadata = {
   title: "Globe At Once — know their time before you write",
   description:
-    "Add a client's country and city. See their local time, holidays and clock changes at a glance.",
+    "Pick a country and city. See the local time, date, holidays and clock changes there at a glance.",
 };
+
+// Runs before first paint: saved theme choice wins, else the visitor's
+// system preference — so there is no flash of the wrong theme.
+const themeInit = `(function(){try{var t=localStorage.getItem("globeatonce:theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme="light";}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${serif.variable} ${mono.variable} ${sans.variable}`}>
+    <html
+      lang="en"
+      className={`${serif.variable} ${mono.variable} ${sans.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
+      </head>
       <body>
         <Providers>{children}</Providers>
       </body>

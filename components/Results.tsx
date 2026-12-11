@@ -32,12 +32,15 @@ import {
   Holiday,
   HolidayResult,
   addSaved,
+  CalendarLinks,
   buildClockChangeIcs,
   buildHolidayIcs,
+  clockChangeCalendarLinks,
   buildShareSearch,
   downloadIcs,
   fetchHolidays,
   futureCheck,
+  holidayCalendarLinks,
   isSaved,
   loadSaved,
   persistSaved,
@@ -72,6 +75,35 @@ function daysUntil(dateStr: string, now: Date): number {
   const target = Date.UTC(y, m - 1, d);
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   return Math.round((target - today) / 86400000);
+}
+
+/**
+ * "Add to calendar" as a tidy choice: Google and Outlook open pre-filled
+ * in the browser; the .ics file suits Apple Calendar and desktop apps.
+ */
+function CalendarChoices({
+  label,
+  links,
+  onIcs,
+}: {
+  label: string;
+  links: CalendarLinks;
+  onIcs: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 mt-3">
+      <span className="kicker">{label}</span>
+      <Button size="small" href={links.google} target="_blank" rel="noreferrer">
+        Google Calendar
+      </Button>
+      <Button size="small" href={links.outlook} target="_blank" rel="noreferrer">
+        Outlook
+      </Button>
+      <Button size="small" onClick={onIcs}>
+        .ics file
+      </Button>
+    </div>
+  );
 }
 
 export default function Results() {
@@ -309,15 +341,15 @@ export default function Results() {
       </div>
 
       {/* masthead ticket */}
-      <section className="card stub mt-6 p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-6">
+      <section className="card stub mt-5 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center gap-5">
           <Image
             src={flagUrl}
             alt={`Flag of ${place.countryName}`}
             width={112}
             height={84}
-            className="border-[1.5px] border-black object-cover"
-            style={{ width: 112, height: "auto" }}
+            className="border-[1.5px] object-cover"
+            style={{ width: 112, height: "auto", borderColor: "var(--ink)" }}
             unoptimized
           />
           <div className="min-w-[240px]">
@@ -331,7 +363,7 @@ export default function Results() {
             <p className="kicker">Standing there</p>
             <p
               className="font-serif-d text-3xl font-black mt-1"
-              style={{ color: status === "Working" ? "#1d7a35" : "var(--accent)" }}
+              style={{ color: status === "Working" ? "var(--ok)" : "var(--accent)" }}
             >
               {status}
             </p>
@@ -341,9 +373,9 @@ export default function Results() {
         </div>
       </section>
 
-      <div className="grid gap-6 mt-6 md:grid-cols-2">
+      <div className="grid gap-5 mt-5 md:grid-cols-2 items-start">
         {/* working week */}
-        <section className="card p-6">
+        <section className="card p-5">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 01 — The working week</p>
           <h3 className="font-serif-d text-2xl font-black mt-1">When they work, when they rest</h3>
           <p className="mt-3">
@@ -355,14 +387,15 @@ export default function Results() {
             <InputNumber min={0} max={23} value={workStart} onChange={(v) => setWorkStart(v ?? 9)} />
             <span>to</span>
             <InputNumber min={1} max={24} value={workEnd} onChange={(v) => setWorkEnd(v ?? 17)} />
-            <span className="text-sm opacity-70">(change them if your client keeps different hours)</span>
+            <span className="text-sm opacity-70">(change them if they keep different hours)</span>
           </div>
           <div className="flex gap-1 mt-4" aria-hidden>
             {DAY_NAMES.map((d, i) => (
               <div
                 key={d}
-                className="flex-1 text-center py-2 border-[1.5px] border-black font-mono-d text-xs"
+                className="flex-1 text-center py-2 border-[1.5px] font-mono-d text-xs"
                 style={{
+                  borderColor: "var(--ink)",
                   background: weekend.includes(i) ? "var(--accent-soft)" : "var(--paper-card)",
                   fontWeight: weekend.includes(i) ? 700 : 400,
                 }}
@@ -374,7 +407,7 @@ export default function Results() {
         </section>
 
         {/* clock change */}
-        <section className="card p-6">
+        <section className="card p-5">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 02 — The moving clock</p>
           <h3 className="font-serif-d text-2xl font-black mt-1">Next clock change</h3>
           {change ? (
@@ -398,9 +431,14 @@ export default function Results() {
                 <strong>{changeGap === null ? "—" : formatGap(changeGap)}</strong>. Recurring
                 calls shift with it.
               </p>
-              <Button
-                className="mt-3"
-                onClick={() =>
+              <CalendarChoices
+                label="Add to calendar"
+                links={clockChangeCalendarLinks({
+                  cityName: place.cityName,
+                  countryName: place.countryName,
+                  change: refineClockChange(place.tz, change),
+                })}
+                onIcs={() =>
                   downloadIcs(
                     `clock-change-${place.cityName.toLowerCase().replace(/\s+/g, "-")}.ics`,
                     buildClockChangeIcs({
@@ -410,9 +448,7 @@ export default function Results() {
                     }),
                   )
                 }
-              >
-                Add to calendar
-              </Button>
+              />
             </>
           ) : (
             <p className="mt-3">
@@ -424,7 +460,7 @@ export default function Results() {
         </section>
 
         {/* holidays */}
-        <section className="card p-6">
+        <section className="card p-5">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 03 — Days off</p>
           <h3 className="font-serif-d text-2xl font-black mt-1">Public holidays</h3>
           {holidayError ? (
@@ -438,8 +474,8 @@ export default function Results() {
             <>
               {todayHoliday ? (
                 <p
-                  className="mt-3 p-3 border-[1.5px] border-black font-semibold"
-                  style={{ background: "var(--accent-soft)" }}
+                  className="mt-3 p-3 border-[1.5px] font-semibold"
+                  style={{ background: "var(--accent-soft)", borderColor: "var(--ink)" }}
                 >
                   Today is a holiday there: {todayHoliday.name}. Expect a slow reply.
                 </p>
@@ -461,9 +497,15 @@ export default function Results() {
                 {upcoming.length === 0 && <li>No more listed holidays coming up.</li>}
               </ul>
               {upcoming.length > 0 && (
-                <Button
-                  className="mt-3"
-                  onClick={() =>
+                <CalendarChoices
+                  label="Add next holiday"
+                  links={holidayCalendarLinks({
+                    holidayName: upcoming[0].name,
+                    dateStr: upcoming[0].date,
+                    cityName: place.cityName,
+                    countryName: place.countryName,
+                  })}
+                  onIcs={() =>
                     downloadIcs(
                       `holiday-${upcoming[0].date}.ics`,
                       buildHolidayIcs({
@@ -474,9 +516,7 @@ export default function Results() {
                       }),
                     )
                   }
-                >
-                  Add next holiday to calendar
-                </Button>
+                />
               )}
               {nextLongWeekend && (
                 <p className="mt-3 text-sm">
@@ -495,7 +535,7 @@ export default function Results() {
         </section>
 
         {/* best time to call */}
-        <section className="card p-6">
+        <section className="card p-5">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 04 — Meeting ground</p>
           <h3 className="font-serif-d text-2xl font-black mt-1">Best time to call</h3>
           <p className="mt-3 text-sm">
@@ -511,7 +551,7 @@ export default function Results() {
                   width: 14,
                   height: 26,
                   background: s.overlap ? "var(--accent)" : "transparent",
-                  border: "1px solid rgba(28,25,23,0.6)",
+                  border: "1px solid var(--box-border)",
                 }}
               />
             ))}
@@ -538,11 +578,11 @@ export default function Results() {
         </section>
 
         {/* country extras */}
-        <section className="card-dashed p-6">
+        <section className="card-dashed p-5">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 05 — Almanac entry</p>
           <h3 className="font-serif-d text-2xl font-black mt-1">{place.countryName}, in brief</h3>
           {extras ? (
-            <dl className="mt-3 space-y-1">
+            <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
               <div><dt className="inline font-semibold">Capital: </dt><dd className="inline">{extras.capital}</dd></div>
               <div><dt className="inline font-semibold">Currency: </dt><dd className="inline">{extras.currency}</dd></div>
               <div><dt className="inline font-semibold">Languages: </dt><dd className="inline">{extras.languages}</dd></div>
@@ -615,13 +655,13 @@ export default function Results() {
         </section>
 
         {/* share preview */}
-        <section className="card-dashed p-6">
-          <p className="kicker" style={{ color: "var(--accent)" }}>№ 06 — For your client</p>
+        <section className="card-dashed p-5">
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 06 — Share it</p>
           <h3 className="font-serif-d text-2xl font-black mt-1">Share-page preview</h3>
           <p className="mt-3 font-serif-d italic text-lg leading-snug">“{sharePreview}”</p>
           <p className="mt-2 text-sm opacity-70">
-            This is the wording a client would see on your share page, so nobody has to do time
-            maths in a chat thread again.
+            The wording on the share page, so nobody has to do time maths in a chat thread
+            again.
           </p>
           <Button className="mt-3" type="primary" onClick={copyLink}>
             {copied ? "Link copied ✓" : "Copy link to this page"}
@@ -629,23 +669,24 @@ export default function Results() {
         </section>
 
         {/* future date */}
-        <section className="card p-6 md:col-span-2">
+        <section className="card p-5 md:col-span-2">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 07 — A date ahead</p>
           <h3 className="font-serif-d text-2xl font-black mt-1">Check a future date</h3>
-          <div className="flex items-center gap-2 mt-3 flex-wrap">
-            <label className="kicker" htmlFor="future-date">Date</label>
+          <div className="grid gap-x-10 gap-y-3 mt-3 sm:grid-cols-[auto_1fr]">
+          <div>
+            <label className="kicker block mb-2" htmlFor="future-date">Date</label>
             <input
               id="future-date"
               type="date"
               value={futureDate}
               min={todayStr}
               onChange={(e) => setFutureDate(e.target.value)}
-              className="border-[1.5px] border-black px-3 py-2 font-mono-d"
-              style={{ background: "var(--paper-card)" }}
+              className="border-[1.5px] px-3 py-2 font-mono-d"
+              style={{ background: "var(--paper-card)", borderColor: "var(--ink)", color: "var(--ink)" }}
             />
           </div>
           {future && (
-            <div className="mt-4 space-y-1">
+            <div className="space-y-1">
               <p>
                 <strong>
                   {DAY_NAMES[future.weekday]}, {future.dateStr}
@@ -683,10 +724,11 @@ export default function Results() {
               )}
             </div>
           )}
+          </div>
         </section>
       </div>
 
-      <p className="mt-8 text-center text-sm opacity-70">
+      <p className="mt-6 text-center text-sm opacity-70">
         Coming later, once the data is right and not before: state-level holidays, alerts before a
         holiday or a clock change, and local events. No placeholders pretending to be real data.
       </p>

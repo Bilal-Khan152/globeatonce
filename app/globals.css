@@ -7,6 +7,27 @@
   --accent: #bc3808;
   --accent-soft: #f3d9c8;
   --rule: #d8cdb4;
+  --dot: #d9cdb2;
+  --shadow: rgba(28, 25, 23, 0.9);
+  --box-border: rgba(28, 25, 23, 0.6);
+  --ok: #1d7a35;
+  color-scheme: light;
+}
+
+/* dark mode: the same printed atlas at night — deep ink-brown paper,
+   cream ink, the burnt-orange accent lifted a step so it stays readable */
+html[data-theme="dark"] {
+  --paper: #16130f;
+  --paper-card: #201b15;
+  --ink: #f0e6d2;
+  --accent: #e05a24;
+  --accent-soft: #4a2c1c;
+  --rule: #4a4033;
+  --dot: #2b251c;
+  --shadow: rgba(0, 0, 0, 0.65);
+  --box-border: rgba(240, 230, 210, 0.45);
+  --ok: #4cc46a;
+  color-scheme: dark;
 }
 
 html,
@@ -17,8 +38,12 @@ body {
 }
 
 body {
-  background-image: radial-gradient(#d9cdb2 0.75px, transparent 0.75px);
+  background-image: radial-gradient(var(--dot) 0.75px, transparent 0.75px);
   background-size: 22px 22px;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
 }
 
 .font-serif-d {
@@ -32,11 +57,11 @@ body {
 .card {
   background: var(--paper-card);
   border: 1.5px solid var(--ink);
-  box-shadow: 4px 4px 0 rgba(28, 25, 23, 0.9);
+  box-shadow: 4px 4px 0 var(--shadow);
   position: relative;
 }
 .card-dashed {
-  border: 1.5px dashed rgba(28, 25, 23, 0.55);
+  border: 1.5px dashed var(--box-border);
   background: var(--paper-card);
 }
 /* punched holes on the left edge, like a stub torn from a pad */
@@ -120,7 +145,7 @@ body {
   border: 2px solid var(--ink);
   border-radius: 50%;
   background: var(--paper-card);
-  box-shadow: 5px 5px 0 rgba(28, 25, 23, 0.9);
+  box-shadow: 5px 5px 0 var(--shadow);
 }
 .orrery::before,
 .orrery::after {
@@ -136,7 +161,7 @@ body {
 .orrery .ring {
   position: absolute;
   inset: 22px;
-  border: 1px dashed rgba(28, 25, 23, 0.5);
+  border: 1px dashed var(--box-border);
   border-radius: 50%;
   animation: sweep 2.4s linear infinite;
 }
@@ -248,10 +273,15 @@ body {
   border: 1.5px solid var(--ink) !important;
   border-radius: 2px !important;
   background: var(--paper-card) !important;
-  box-shadow: 3px 3px 0 rgba(28, 25, 23, 0.85);
+  box-shadow: 3px 3px 0 var(--shadow);
 }
 .ant-select-focused .ant-select-selector,
 .ant-input:focus {
   border-color: var(--accent) !important;
   box-shadow: 3px 3px 0 var(--accent) !important;
+}
+.ant-select-dropdown {
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 4px 4px 0 var(--shadow);
 }

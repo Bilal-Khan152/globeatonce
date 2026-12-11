@@ -18,10 +18,10 @@ export default function HourCycleToggle() {
 
   return (
     <div
-      className="flex border-[1.5px] border-black"
+      className="flex border-[1.5px]"
       role="group"
       aria-label="Time format"
-      style={{ boxShadow: "3px 3px 0 rgba(28, 25, 23, 0.85)" }}
+      style={{ borderColor: "var(--ink)", boxShadow: "3px 3px 0 var(--shadow)" }}
     >
       {options.map((o) => {
         const active = cycle === o.value;
