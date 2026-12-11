@@ -1,0 +1,374 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Button, Select } from "antd";
+import { useDispatch, useSelector } from "react-redux";
+import { COUNTRIES, findCountry } from "@/lib/data";
+import {
+  HolidayResult,
+  OverlapPerson,
+  SavedPlace,
+  fetchHolidays,
+  loadSaved,
+  multiOverlapStrip,
+  overlapRangesUtc,
+  persistSaved,
+  removeSaved,
+} from "@/lib/pro";
+import { AppDispatch, RootState, backToEntry, setPlace } from "@/lib/store";
+import {
+  formatClock,
+  formatDateLine,
+  formatGap,
+  formatShort,
+  gapHours,
+  hourLabel,
+  statusNow,
+  zonedParts,
+} from "@/lib/time";
+
+const MAX_GROUP = 4;
+
+function todayStrIn(tz: string, now: Date): string {
+  const p = zonedParts(tz, now);
+  return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+}
+
+export default function SavedPlaces() {
+  const dispatch = useDispatch<AppDispatch>();
+  const hourCycle = useSelector((s: RootState) => s.prefs.hourCycle);
+  const [saved, setSaved] = useState<SavedPlace[]>([]);
+  const [now, setNow] = useState(() => new Date());
+  const [holidayByCountry, setHolidayByCountry] = useState<
+    Record<string, HolidayResult>
+  >({});
+  // Group call: saved-place ids ticked, plus ad-hoc picks (not saved).
+  const [groupIds, setGroupIds] = useState<string[]>([]);
+  const [adhoc, setAdhoc] = useState<SavedPlace[]>([]);
+  const [adhocCountry, setAdhocCountry] = useState("");
+  const [adhocCity, setAdhocCity] = useState("");
+
+  const visitorTz = useMemo(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+    [],
+  );
+
+  useEffect(() => {
+    setSaved(loadSaved());
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    const codes = [...new Set(saved.map((p) => p.countryCode))].filter(
+      (code) => !holidayByCountry[code],
+    );
+    if (codes.length === 0) return;
+    (async () => {
+      const entries = await Promise.all(
+        codes.map(async (code) => [code, await fetchHolidays(code)] as const),
+      );
+      if (alive) {
+        setHolidayByCountry((prev) => ({
+          ...prev,
+          ...Object.fromEntries(entries),
+        }));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved]);
+
+  const openPlace = (p: SavedPlace) => {
+    dispatch(
+      setPlace({
+        label: p.label,
+        countryCode: p.countryCode,
+        countryName: p.countryName,
+        cityName: p.cityName,
+        tz: p.tz,
+        workStart: p.workStart,
+        workEnd: p.workEnd,
+      }),
+    );
+  };
+
+  const remove = (id: string) => {
+    const next = removeSaved(saved, id);
+    setSaved(next);
+    persistSaved(next);
+    setGroupIds((ids) => ids.filter((x) => x !== id));
+  };
+
+  const groupPlaces: SavedPlace[] = [
+    ...saved.filter((p) => groupIds.includes(p.id)),
+    ...adhoc,
+  ].slice(0, MAX_GROUP);
+  const groupFull = groupPlaces.length >= MAX_GROUP;
+
+  const toggleGroup = (id: string) => {
+    setGroupIds((ids) => {
+      if (ids.includes(id)) return ids.filter((x) => x !== id);
+      if (ids.length + adhoc.length >= MAX_GROUP) return ids;
+      return [...ids, id];
+    });
+  };
+
+  const addAdhoc = () => {
+    const country = findCountry(adhocCountry);
+    const city = country?.cities.find((x) => x.name === adhocCity);
+    if (!country || !city || groupFull) return;
+    setAdhoc((list) => [
+      ...list,
+      {
+        id: `adhoc|${country.code}|${city.name}|${list.length}`,
+        label: "",
+        countryCode: country.code,
+        countryName: country.name,
+        cityName: city.name,
+        tz: city.tz,
+        workStart: country.workStart,
+        workEnd: country.workEnd,
+      },
+    ]);
+    setAdhocCountry("");
+    setAdhocCity("");
+  };
+
+  const visitor: OverlapPerson = {
+    name: "You",
+    tz: visitorTz,
+    weekend: [0, 6],
+    workStart: 9,
+    workEnd: 17,
+  };
+  const people: OverlapPerson[] = groupPlaces.map((p) => ({
+    name: p.label ? `${p.label} — ${p.cityName}` : p.cityName,
+    tz: p.tz,
+    weekend: findCountry(p.countryCode)?.weekend ?? [0, 6],
+    workStart: p.workStart,
+    workEnd: p.workEnd,
+  }));
+  const strip = useMemo(
+    () => multiOverlapStrip(visitor, people, now),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visitorTz, JSON.stringify(people), now.getDate()],
+  );
+  const ranges = overlapRangesUtc(strip);
+
+  return (
+    <div className="mx-auto w-full max-w-5xl">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="kicker" style={{ color: "var(--accent)" }}>
+            Your places
+          </p>
+          <h2 className="font-serif-d text-4xl sm:text-5xl font-black leading-none mt-1">
+            Saved places
+          </h2>
+        </div>
+        <Button onClick={() => dispatch(backToEntry())}>
+          ← Check another place
+        </Button>
+      </div>
+
+      {saved.length === 0 ? (
+        <section className="card-dashed mt-6 p-6">
+          <p className="font-serif-d text-2xl font-black">Nothing saved yet.</p>
+          <p className="mt-2">
+            Check a place, tap <strong>Save this place</strong> — it lands here.
+          </p>
+        </section>
+      ) : (
+        <div className="grid gap-6 mt-6 md:grid-cols-2">
+          {saved.map((p) => {
+            const weekend = findCountry(p.countryCode)?.weekend ?? [0, 6];
+            const status = statusNow(p.tz, now, weekend, p.workStart, p.workEnd);
+            const holidayData = holidayByCountry[p.countryCode];
+            const todayHoliday = holidayData?.holidays.find(
+              (h) => h.date === todayStrIn(p.tz, now),
+            );
+            return (
+              <section key={p.id} className="card stub p-6">
+                <div className="flex items-start justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => openPlace(p)}
+                    className="text-left cursor-pointer"
+                  >
+                    <p className="kicker" style={{ color: "var(--accent)" }}>
+                      {p.label ? `${p.label} — ` : ""}
+                      {p.countryName}
+                    </p>
+                    <h3 className="font-serif-d text-3xl font-black leading-none mt-1 underline decoration-dotted underline-offset-4">
+                      {p.cityName}
+                    </h3>
+                  </button>
+                  <Button size="small" onClick={() => remove(p.id)}>
+                    Remove
+                  </Button>
+                </div>
+                <p className="font-mono-d text-4xl font-bold leading-none mt-4">
+                  {formatClock(p.tz, now, hourCycle)}
+                </p>
+                <p className="font-serif-d italic mt-1">
+                  {formatDateLine(p.tz, now)}
+                </p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3">
+                  <span
+                    className="font-serif-d text-xl font-black"
+                    style={{
+                      color: status === "Working" ? "#1d7a35" : "var(--accent)",
+                    }}
+                  >
+                    {status}
+                  </span>
+                  <span className="font-mono-d">
+                    {formatGap(gapHours(p.tz, visitorTz, now))}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm">
+                  {!holidayData
+                    ? "Holiday check…"
+                    : holidayData.error
+                      ? "Holiday data not available."
+                      : todayHoliday
+                        ? `Holiday today: ${todayHoliday.name}.`
+                        : "No holiday today."}
+                </p>
+                <label className="flex items-center gap-2 mt-4 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={groupIds.includes(p.id)}
+                    disabled={!groupIds.includes(p.id) && groupFull}
+                    onChange={() => toggleGroup(p.id)}
+                    className="h-4 w-4"
+                  />
+                  <span className="kicker">In group call</span>
+                </label>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {/* group call time */}
+      <section className="card mt-6 p-6 sm:p-8">
+        <p className="kicker" style={{ color: "var(--accent)" }}>
+          Meeting ground — up to four places
+        </p>
+        <h3 className="font-serif-d text-3xl font-black mt-1">Group call time</h3>
+
+        <div className="flex flex-wrap items-center gap-2 mt-4">
+          <span className="kicker">Add a place</span>
+          <Select
+            showSearch
+            placeholder="Country"
+            value={adhocCountry || undefined}
+            options={COUNTRIES.map((ct) => ({ value: ct.code, label: ct.name }))}
+            filterOption={(input, opt) =>
+              (opt?.label ?? "").toLowerCase().includes(input.toLowerCase())
+            }
+            onChange={(v) => {
+              setAdhocCountry(v);
+              setAdhocCity("");
+            }}
+            style={{ width: 200 }}
+            disabled={groupFull}
+          />
+          <Select
+            showSearch
+            placeholder="City"
+            value={adhocCity || undefined}
+            disabled={!adhocCountry || groupFull}
+            options={(findCountry(adhocCountry)?.cities ?? []).map((ci) => ({
+              value: ci.name,
+              label: ci.name,
+            }))}
+            onChange={setAdhocCity}
+            style={{ width: 180 }}
+          />
+          <Button onClick={addAdhoc} disabled={!adhocCity || groupFull}>
+            Add
+          </Button>
+          {groupFull && <span className="text-sm opacity-70">Four places picked.</span>}
+        </div>
+
+        {adhoc.length > 0 && (
+          <ul className="mt-3 space-y-1">
+            {adhoc.map((p) => (
+              <li key={p.id} className="flex items-center gap-3">
+                <span>
+                  {p.cityName}, {p.countryName}
+                </span>
+                <Button
+                  size="small"
+                  onClick={() => setAdhoc((list) => list.filter((x) => x.id !== p.id))}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {groupPlaces.length === 0 ? (
+          <p className="mt-4">Tick saved places above, or add places here.</p>
+        ) : (
+          <>
+            <p className="mt-4 text-sm">
+              Today, your day half hour by half hour. Filled blocks: working
+              hours for you and{" "}
+              {people.map((person) => person.name).join(", ")} at once.
+            </p>
+            <div className="flex flex-wrap gap-[2px] mt-3">
+              {strip.map((s, i) => (
+                <div
+                  key={i}
+                  title={`${formatShort(visitorTz, s.startUtc, hourCycle)} your time`}
+                  style={{
+                    width: 14,
+                    height: 26,
+                    background: s.all ? "var(--accent)" : "transparent",
+                    border: "1px solid rgba(28,25,23,0.6)",
+                  }}
+                />
+              ))}
+            </div>
+            <div className="flex justify-between font-mono-d text-xs mt-1 opacity-70">
+              <span>{hourLabel(0, hourCycle)}</span>
+              <span>{hourLabel(6, hourCycle)}</span>
+              <span>{hourLabel(12, hourCycle)}</span>
+              <span>{hourLabel(18, hourCycle)}</span>
+              <span>{hourLabel(24, hourCycle)}</span>
+            </div>
+            {ranges.length > 0 ? (
+              <ul className="mt-4 space-y-2">
+                {ranges.map((r) => (
+                  <li key={r.start.toISOString()} className="font-mono-d text-sm">
+                    {formatClock(visitorTz, r.start, hourCycle)}–
+                    {formatClock(visitorTz, r.end, hourCycle)} your time
+                    {people.map((person) => (
+                      <span key={person.name} className="block opacity-80">
+                        {person.name}: {formatShort(person.tz, r.start, hourCycle)}–
+                        {formatClock(person.tz, r.end, hourCycle)}
+                      </span>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4">
+                No overlap today — working hours never line up for everyone.
+                Someone has to bend a little.
+              </p>
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

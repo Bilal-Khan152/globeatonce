@@ -1,0 +1,452 @@
+// The six "Pro" features' shared logic — built and usable, no lock.
+// Pure functions where possible so they can be checked against known truth.
+
+import { COUNTRIES, findCountry } from "./data";
+import { HOLIDAYS_BACKUP } from "./holidays-backup";
+import {
+  ClockChange,
+  nextClockChange,
+  offsetMinutes,
+  zonedParts,
+  zonedTimeToUtc,
+} from "./time";
+
+// ---------------------------------------------------------------- saved ---
+
+export interface SavedPlace {
+  id: string;
+  label: string;
+  countryCode: string;
+  countryName: string;
+  cityName: string;
+  tz: string;
+  workStart: number;
+  workEnd: number;
+}
+
+export const SAVED_KEY = "globeatonce:savedPlaces";
+export const SAVED_EVENT = "globeatonce:saved-changed";
+
+export function savedId(p: {
+  countryCode: string;
+  cityName: string;
+  label: string;
+}): string {
+  return `${p.countryCode}|${p.cityName}|${p.label.trim().toLowerCase()}`;
+}
+
+interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export function loadSaved(storage?: StorageLike): SavedPlace[] {
+  const store =
+    storage ?? (typeof window !== "undefined" ? window.localStorage : null);
+  if (!store) return [];
+  try {
+    const raw = store.getItem(SAVED_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (p): p is SavedPlace =>
+        p &&
+        typeof p.countryCode === "string" &&
+        typeof p.cityName === "string" &&
+        typeof p.tz === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function persistSaved(list: SavedPlace[], storage?: StorageLike): void {
+  const store =
+    storage ?? (typeof window !== "undefined" ? window.localStorage : null);
+  if (!store) return;
+  try {
+    store.setItem(SAVED_KEY, JSON.stringify(list));
+  } catch {
+    // Storage unavailable — the list still works for this session.
+  }
+  if (typeof window !== "undefined" && !storage) {
+    window.dispatchEvent(new Event(SAVED_EVENT));
+  }
+}
+
+/** Add a place; saving the same country+city+label twice keeps one copy. */
+export function addSaved(
+  list: SavedPlace[],
+  place: Omit<SavedPlace, "id">,
+): SavedPlace[] {
+  const id = savedId(place);
+  if (list.some((p) => p.id === id)) return list;
+  return [...list, { ...place, id }];
+}
+
+export function removeSaved(list: SavedPlace[], id: string): SavedPlace[] {
+  return list.filter((p) => p.id !== id);
+}
+
+export function isSaved(
+  list: SavedPlace[],
+  place: { countryCode: string; cityName: string; label: string },
+): boolean {
+  return list.some((p) => p.id === savedId(place));
+}
+
+// -------------------------------------------------------------- holidays ---
+
+export interface Holiday {
+  date: string; // YYYY-MM-DD
+  name: string;
+  localName?: string;
+}
+
+export interface HolidayResult {
+  holidays: Holiday[];
+  source: "nager" | "google";
+  /** Years the data actually covers — outside these, say so, never guess. */
+  coveredYears: number[];
+  error: boolean;
+}
+
+/**
+ * Holidays for a country: Nager.Date (current + next year merged) for most,
+ * the embedded Google-calendar backup for the 10 countries Nager leaves
+ * empty. Same paths the results page has always used.
+ */
+export async function fetchHolidays(
+  countryCode: string,
+): Promise<HolidayResult> {
+  const backup = HOLIDAYS_BACKUP[countryCode];
+  if (backup && backup.length > 0) {
+    const holidays = [...backup].sort((a, b) => a.date.localeCompare(b.date));
+    return {
+      holidays,
+      source: "google",
+      coveredYears: [...new Set(holidays.map((h) => Number(h.date.slice(0, 4))))],
+      error: false,
+    };
+  }
+  const year = new Date().getFullYear();
+  const years = [year, year + 1];
+  const lists = await Promise.all(
+    years.map(async (y) => {
+      try {
+        const r = await fetch(
+          `https://date.nager.at/api/v3/PublicHolidays/${y}/${countryCode}`,
+        );
+        if (!r.ok) return null;
+        const data = await r.json();
+        return Array.isArray(data) ? (data as Holiday[]) : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const byKey = new Map<string, Holiday>();
+  const coveredYears: number[] = [];
+  lists.forEach((list, i) => {
+    if (!list) return;
+    coveredYears.push(years[i]);
+    for (const h of list) byKey.set(`${h.date}|${h.name}`, h);
+  });
+  return {
+    holidays: [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    source: "nager",
+    coveredYears,
+    error: coveredYears.length === 0,
+  };
+}
+
+// ------------------------------------------------------------ share link ---
+
+export interface SharePlace {
+  label: string;
+  countryCode: string;
+  countryName: string;
+  cityName: string;
+  tz: string;
+  workStart: number;
+  workEnd: number;
+}
+
+export function buildShareSearch(place: {
+  countryCode: string;
+  cityName: string;
+  label: string;
+}): string {
+  const params = new URLSearchParams({
+    c: place.countryCode,
+    city: place.cityName,
+  });
+  if (place.label.trim()) params.set("label", place.label.trim());
+  return `?${params.toString()}`;
+}
+
+/** Parse a share link back into a place, validated against the real data. */
+export function parseShareSearch(search: string): SharePlace | null {
+  const params = new URLSearchParams(
+    search.startsWith("?") ? search.slice(1) : search,
+  );
+  const code = params.get("c");
+  const cityName = params.get("city");
+  if (!code || !cityName) return null;
+  const country = findCountry(code.toUpperCase());
+  if (!country) return null;
+  const city = country.cities.find(
+    (x) => x.name.toLowerCase() === cityName.toLowerCase(),
+  );
+  if (!city) return null;
+  return {
+    label: (params.get("label") ?? "").slice(0, 80),
+    countryCode: country.code,
+    countryName: country.name,
+    cityName: city.name,
+    tz: city.tz,
+    workStart: country.workStart,
+    workEnd: country.workEnd,
+  };
+}
+
+// ---------------------------------------------------------- future date ---
+
+export interface FutureCheck {
+  dateStr: string; // YYYY-MM-DD in the place
+  weekday: number; // 0 = Sunday
+  isWeekend: boolean;
+  /** Offset/gap at midday in the place on that date — clock changes included. */
+  offsetMins: number;
+  gapHrs: number;
+  holiday: Holiday | null;
+  /** False when holiday data does not cover that year — say so honestly. */
+  holidayKnown: boolean;
+  /** Clock changes in the place between now and the end of that date. */
+  changes: ClockChange[];
+}
+
+/** nextClockChange lands within half a day; binary-search the exact minute. */
+export function refineClockChange(tz: string, change: ClockChange): ClockChange {
+  let lo = change.date.getTime() - 24 * 3600 * 1000;
+  let hi = change.date.getTime() + 24 * 3600 * 1000;
+  while (hi - lo > 60000) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (offsetMinutes(tz, new Date(mid)) === change.beforeOffset) lo = mid;
+    else hi = mid;
+  }
+  // The change is in (lo, hi], under a minute wide, and lands on a minute.
+  let exact = Math.floor(hi / 60000) * 60000;
+  if (exact <= lo) exact += 60000;
+  return { ...change, date: new Date(exact) };
+}
+
+export function clockChangesBetween(
+  tz: string,
+  from: Date,
+  until: Date,
+): ClockChange[] {
+  const changes: ClockChange[] = [];
+  let cursor = from;
+  for (let i = 0; i < 8; i++) {
+    const found = nextClockChange(tz, cursor);
+    if (!found) break;
+    const change = refineClockChange(tz, found);
+    if (change.date.getTime() > until.getTime()) break;
+    changes.push(change);
+    cursor = new Date(change.date.getTime() + 24 * 3600 * 1000);
+  }
+  return changes;
+}
+
+export function futureCheck(
+  tz: string,
+  visitorTz: string,
+  dateStr: string,
+  weekend: number[],
+  holidayResult: HolidayResult | null,
+  now: Date,
+): FutureCheck {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const middayUtc = zonedTimeToUtc(tz, y, m, d, 12, 0);
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const offsetMins = offsetMinutes(tz, middayUtc);
+  const gapHrs = (offsetMins - offsetMinutes(visitorTz, middayUtc)) / 60;
+  const holidayKnown = !!holidayResult && holidayResult.coveredYears.includes(y);
+  const holiday = holidayKnown
+    ? (holidayResult!.holidays.find((h) => h.date === dateStr) ?? null)
+    : null;
+  const endOfDayUtc = zonedTimeToUtc(tz, y, m, d, 23, 59);
+  return {
+    dateStr,
+    weekday,
+    isWeekend: weekend.includes(weekday),
+    offsetMins,
+    gapHrs,
+    holiday,
+    holidayKnown,
+    changes:
+      endOfDayUtc.getTime() > now.getTime()
+        ? clockChangesBetween(tz, now, endOfDayUtc)
+        : [],
+  };
+}
+
+// ------------------------------------------------------ group call time ---
+
+export interface OverlapPerson {
+  name: string;
+  tz: string;
+  weekend: number[];
+  workStart: number;
+  workEnd: number;
+}
+
+export interface MultiSlot {
+  startUtc: Date;
+  /** Per person: in work hours at this half hour? Visitor is index 0. */
+  ok: boolean[];
+  all: boolean;
+}
+
+/**
+ * 48 half-hour slots of the visitor's current local day. A slot is filled
+ * only when the visitor AND every picked place are in work hours at once.
+ */
+export function multiOverlapStrip(
+  visitor: OverlapPerson,
+  people: OverlapPerson[],
+  now: Date,
+): MultiSlot[] {
+  const everyone = [visitor, ...people];
+  const vp = zonedParts(visitor.tz, now);
+  const slots: MultiSlot[] = [];
+  for (let i = 0; i < 48; i++) {
+    const hour = Math.floor(i / 2);
+    const minute = (i % 2) * 30;
+    const utc = zonedTimeToUtc(visitor.tz, vp.year, vp.month, vp.day, hour, minute);
+    const ok = everyone.map((person) => {
+      const p = zonedParts(person.tz, utc);
+      return (
+        !person.weekend.includes(p.weekday) &&
+        p.hour >= person.workStart &&
+        p.hour < person.workEnd
+      );
+    });
+    slots.push({ startUtc: utc, ok, all: ok.every(Boolean) });
+  }
+  return slots;
+}
+
+/** Contiguous filled ranges as [startUtc, endUtc) pairs. */
+export function overlapRangesUtc(
+  strip: MultiSlot[],
+): { start: Date; end: Date }[] {
+  const ranges: { start: Date; end: Date }[] = [];
+  let start: number | null = null;
+  for (let i = 0; i <= strip.length; i++) {
+    const on = i < strip.length && strip[i].all;
+    if (on && start === null) start = i;
+    if (!on && start !== null) {
+      ranges.push({
+        start: strip[start].startUtc,
+        end: new Date(strip[i - 1].startUtc.getTime() + 30 * 60000),
+      });
+      start = null;
+    }
+  }
+  return ranges;
+}
+
+// ------------------------------------------------------------------ ics ---
+
+function icsEscape(text: string): string {
+  return text
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\n/g, "\\n");
+}
+
+function icsUtcStamp(date: Date): string {
+  return date
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+}
+
+function icsDateOnly(dateStr: string): string {
+  return dateStr.replace(/-/g, "");
+}
+
+function nextDayStr(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(next.getUTCDate()).padStart(2, "0")}`;
+}
+
+function wrapIcs(lines: string[]): string {
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Globe At Once//EN",
+    "BEGIN:VEVENT",
+    ...lines,
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ].join("\r\n");
+}
+
+/** All-day calendar event for a public holiday. */
+export function buildHolidayIcs(args: {
+  holidayName: string;
+  dateStr: string;
+  cityName: string;
+  countryName: string;
+  now?: Date;
+}): string {
+  const title = `${args.holidayName} — public holiday in ${args.countryName}`;
+  return wrapIcs([
+    `UID:globeatonce-holiday-${args.dateStr}-${args.countryName.replace(/\s+/g, "-").toLowerCase()}@globeatonce`,
+    `DTSTAMP:${icsUtcStamp(args.now ?? new Date())}`,
+    `DTSTART;VALUE=DATE:${icsDateOnly(args.dateStr)}`,
+    `DTEND;VALUE=DATE:${icsDateOnly(nextDayStr(args.dateStr))}`,
+    `SUMMARY:${icsEscape(title)}`,
+    `DESCRIPTION:${icsEscape(`Public holiday in ${args.cityName}, ${args.countryName}. Added from Globe At Once.`)}`,
+  ]);
+}
+
+/** Timed calendar event for a clock change (one hour, at the change). */
+export function buildClockChangeIcs(args: {
+  cityName: string;
+  countryName: string;
+  change: ClockChange;
+  now?: Date;
+}): string {
+  const forward = args.change.afterOffset > args.change.beforeOffset;
+  const title = `Clock moves ${forward ? "forward" : "back"} in ${args.cityName}, ${args.countryName}`;
+  return wrapIcs([
+    `UID:globeatonce-clock-${icsUtcStamp(args.change.date)}-${args.cityName.replace(/\s+/g, "-").toLowerCase()}@globeatonce`,
+    `DTSTAMP:${icsUtcStamp(args.now ?? new Date())}`,
+    `DTSTART:${icsUtcStamp(args.change.date)}`,
+    `DTEND:${icsUtcStamp(new Date(args.change.date.getTime() + 3600000))}`,
+    `SUMMARY:${icsEscape(title)}`,
+    `DESCRIPTION:${icsEscape(`The clock in ${args.cityName} moves one hour ${forward ? "forward" : "back"}. Recurring calls shift with it. Added from Globe At Once.`)}`,
+  ]);
+}
+
+export function downloadIcs(filename: string, content: string): void {
+  const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export { COUNTRIES };

@@ -1,6 +1,6 @@
 import { configureStore, createSlice, PayloadAction } from "@reduxjs/toolkit";
 
-export type Phase = "entry" | "loading" | "results";
+export type Phase = "entry" | "loading" | "results" | "saved";
 
 export interface PlaceState {
   phase: Phase;
@@ -38,6 +38,9 @@ const placeSlice = createSlice({
     backToEntry(state) {
       state.phase = "entry";
     },
+    showSaved(state) {
+      state.phase = "saved";
+    },
     setWorkHours(state, action: PayloadAction<{ start: number; end: number }>) {
       state.workStart = action.payload.start;
       state.workEnd = action.payload.end;
@@ -45,7 +48,8 @@ const placeSlice = createSlice({
   },
 });
 
-export const { setPlace, showResults, backToEntry, setWorkHours } = placeSlice.actions;
+export const { setPlace, showResults, backToEntry, showSaved, setWorkHours } =
+  placeSlice.actions;
 
 // ---- user preferences -------------------------------------------------
 // The 12h/24h clock choice. Default 24h; persisted in localStorage so the

@@ -22,18 +22,29 @@ import {
   zonedTimeToUtc,
 } from "@/lib/time";
 
-interface Holiday {
-  date: string;
-  name: string;
-  localName?: string;
-}
 interface LongWeekend {
   startDate: string;
   endDate: string;
   dayCount: number;
 }
 import { EXTRAS } from "@/lib/data";
-import { HOLIDAYS_BACKUP } from "@/lib/holidays-backup";
+import {
+  Holiday,
+  HolidayResult,
+  addSaved,
+  buildClockChangeIcs,
+  buildHolidayIcs,
+  buildShareSearch,
+  downloadIcs,
+  fetchHolidays,
+  futureCheck,
+  isSaved,
+  loadSaved,
+  persistSaved,
+  refineClockChange,
+  removeSaved,
+  savedId,
+} from "@/lib/pro";
 import { TZ_TO_COUNTRY } from "@/lib/tz-country";
 
 /** Rates: big ones get 2 decimals, small ones keep enough significant
@@ -81,6 +92,13 @@ export default function Results() {
   const [rateUpdated, setRateUpdated] = useState<string | null>(null);
   const [rateFailed, setRateFailed] = useState(false);
   const [convAmount, setConvAmount] = useState<number>(100);
+  const [holidayResult, setHolidayResult] = useState<HolidayResult | null>(null);
+  const [savedList, setSavedList] = useState(() => loadSaved());
+  const [copied, setCopied] = useState(false);
+  const [futureDate, setFutureDate] = useState(() => {
+    const d = new Date(Date.now() + 14 * 86400000);
+    return d.toISOString().slice(0, 10);
+  });
   const extras = EXTRAS[place.countryCode];
 
   const visitorTz = useMemo(
@@ -134,8 +152,9 @@ export default function Results() {
 
   useEffect(() => {
     let alive = true;
-    // Fetch the current year AND next year, merged, so "next holidays" keeps
-    // working across the year boundary (in December, January holidays show).
+    // Holidays: Nager.Date current + next year merged, or the embedded
+    // Google-calendar backup for the 10 countries Nager leaves empty.
+    // Shared with the saved-places screen via lib/pro.
     const year = new Date().getFullYear();
     const years = [year, year + 1];
     const fetchList = async <T,>(url: string): Promise<T[] | null> => {
@@ -149,47 +168,15 @@ export default function Results() {
       }
     };
     (async () => {
-      // Backup source: for the countries Nager.Date returns nothing for
-      // (PK, IN, AE, SA, QA, KW, TH, MY, NP, IL), holidays come from the
-      // embedded Google public holiday calendar data instead. Nager.Date
-      // stays the primary source for every other country.
-      const backup = HOLIDAYS_BACKUP[place.countryCode];
-      if (backup && backup.length > 0) {
-        setHolidaySource("google");
-        setHolidays(
-          [...backup].sort((a, b) => a.date.localeCompare(b.date)),
-        );
-        return;
-      }
-      const lists = await Promise.all(
-        years.map((y) =>
-          fetchList<Holiday>(
-            `https://date.nager.at/api/v3/PublicHolidays/${y}/${place.countryCode}`,
-          ),
-        ),
-      );
+      const result = await fetchHolidays(place.countryCode);
       if (!alive) return;
-      const byKey = new Map<string, Holiday>();
-      let anyData = false;
-      for (const list of lists) {
-        if (!list) continue;
-        anyData = true;
-        for (const h of list) byKey.set(`${h.date}|${h.name}`, h);
-      }
-      if (!anyData) {
-        // Nothing for either year (e.g. PK, IN, AE in Nager.Date): stay honest.
-        setHolidayError(true);
-        setHolidays([]);
-      } else {
-        setHolidays(
-          [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date)),
-        );
-      }
-    })();
-    (async () => {
+      setHolidayResult(result);
+      setHolidaySource(result.source);
+      setHolidayError(result.error);
+      setHolidays(result.holidays);
       // No long-weekend data exists for the backup-source countries (it is a
-      // Nager.Date product), so skip the fetch there rather than fake it.
-      if (HOLIDAYS_BACKUP[place.countryCode]?.length) {
+      // Nager.Date product), so skip there rather than fake it.
+      if (result.source === "google") {
         setLongWeekends([]);
         return;
       }
@@ -262,6 +249,43 @@ export default function Results() {
     return `${hourLabel(9, hourCycle)}–${hourLabel(18, hourCycle)} in ${place.cityName} today is ${formatClock(visitorTz, startUtc, hourCycle)}–${formatClock(visitorTz, endUtc, hourCycle)} in your time (${visitorTz.replace("_", " ")}).`;
   })();
 
+  const placeSaved = isSaved(savedList, place);
+  const toggleSave = () => {
+    const next = placeSaved
+      ? removeSaved(savedList, savedId(place))
+      : addSaved(savedList, {
+          label: place.label,
+          countryCode: place.countryCode,
+          countryName: place.countryName,
+          cityName: place.cityName,
+          tz: place.tz,
+          workStart,
+          workEnd,
+        });
+    setSavedList(next);
+    persistSaved(next);
+  };
+
+  const copyLink = async () => {
+    const url = `${window.location.origin}${window.location.pathname}${buildShareSearch(place)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
+  const future = futureDate
+    ? futureCheck(place.tz, visitorTz, futureDate, weekend, holidayResult, now)
+    : null;
+
   const flagUrl = `https://flagcdn.com/w320/${place.countryCode.toLowerCase()}.png`;
 
   return (
@@ -275,7 +299,13 @@ export default function Results() {
             {place.cityName}, {place.countryName}
           </h2>
         </div>
-        <Button onClick={() => dispatch(backToEntry())}>← Check another place</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type={placeSaved ? "primary" : "default"} onClick={toggleSave}>
+            {placeSaved ? "Saved ✓" : "Save this place"}
+          </Button>
+          <Button onClick={copyLink}>{copied ? "Link copied ✓" : "Copy link"}</Button>
+          <Button onClick={() => dispatch(backToEntry())}>← Check another place</Button>
+        </div>
       </div>
 
       {/* masthead ticket */}
@@ -368,6 +398,21 @@ export default function Results() {
                 <strong>{changeGap === null ? "—" : formatGap(changeGap)}</strong>. Recurring
                 calls shift with it.
               </p>
+              <Button
+                className="mt-3"
+                onClick={() =>
+                  downloadIcs(
+                    `clock-change-${place.cityName.toLowerCase().replace(/\s+/g, "-")}.ics`,
+                    buildClockChangeIcs({
+                      cityName: place.cityName,
+                      countryName: place.countryName,
+                      change: refineClockChange(place.tz, change),
+                    }),
+                  )
+                }
+              >
+                Add to calendar
+              </Button>
             </>
           ) : (
             <p className="mt-3">
@@ -415,6 +460,24 @@ export default function Results() {
                 ))}
                 {upcoming.length === 0 && <li>No more listed holidays coming up.</li>}
               </ul>
+              {upcoming.length > 0 && (
+                <Button
+                  className="mt-3"
+                  onClick={() =>
+                    downloadIcs(
+                      `holiday-${upcoming[0].date}.ics`,
+                      buildHolidayIcs({
+                        holidayName: upcoming[0].name,
+                        dateStr: upcoming[0].date,
+                        cityName: place.cityName,
+                        countryName: place.countryName,
+                      }),
+                    )
+                  }
+                >
+                  Add next holiday to calendar
+                </Button>
+              )}
               {nextLongWeekend && (
                 <p className="mt-3 text-sm">
                   Next long weekend there: {nextLongWeekend.dayCount} days,{" "}
@@ -560,6 +623,66 @@ export default function Results() {
             This is the wording a client would see on your share page, so nobody has to do time
             maths in a chat thread again.
           </p>
+          <Button className="mt-3" type="primary" onClick={copyLink}>
+            {copied ? "Link copied ✓" : "Copy link to this page"}
+          </Button>
+        </section>
+
+        {/* future date */}
+        <section className="card p-6 md:col-span-2">
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 07 — A date ahead</p>
+          <h3 className="font-serif-d text-2xl font-black mt-1">Check a future date</h3>
+          <div className="flex items-center gap-2 mt-3 flex-wrap">
+            <label className="kicker" htmlFor="future-date">Date</label>
+            <input
+              id="future-date"
+              type="date"
+              value={futureDate}
+              min={todayStr}
+              onChange={(e) => setFutureDate(e.target.value)}
+              className="border-[1.5px] border-black px-3 py-2 font-mono-d"
+              style={{ background: "var(--paper-card)" }}
+            />
+          </div>
+          {future && (
+            <div className="mt-4 space-y-1">
+              <p>
+                <strong>
+                  {DAY_NAMES[future.weekday]}, {future.dateStr}
+                </strong>{" "}
+                in {place.cityName} — {future.isWeekend ? "weekend" : "working day"}.
+              </p>
+              <p>
+                {!future.holidayKnown
+                  ? "Holiday data not available for that date."
+                  : future.holiday
+                    ? `Public holiday: ${future.holiday.name}.`
+                    : "Not a public holiday."}
+              </p>
+              <p className="font-mono-d">
+                {formatOffset(future.offsetMins)} that day — {formatGap(future.gapHrs)}
+              </p>
+              {future.changes.length > 0 ? (
+                future.changes.map((c) => (
+                  <p key={c.date.toISOString()}>
+                    Clock change before then:{" "}
+                    <strong>
+                      {c.date.toLocaleDateString("en-GB", {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </strong>
+                    , one hour {c.afterOffset > c.beforeOffset ? "forward" : "back"} (
+                    {formatOffset(c.beforeOffset)} → {formatOffset(c.afterOffset)}).
+                  </p>
+                ))
+              ) : (
+                <p>No clock change between today and that date.</p>
+              )}
+            </div>
+          )}
         </section>
       </div>
 

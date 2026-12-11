@@ -1,16 +1,45 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import EntryForm from "@/components/EntryForm";
 import HourCycleToggle from "@/components/HourCycleToggle";
 import Loader from "@/components/Loader";
 import Results from "@/components/Results";
-import { AppDispatch, RootState, showResults } from "@/lib/store";
+import SavedPlaces from "@/components/SavedPlaces";
+import { SAVED_EVENT, loadSaved, parseShareSearch } from "@/lib/pro";
+import {
+  AppDispatch,
+  RootState,
+  setPlace,
+  showResults,
+  showSaved,
+} from "@/lib/store";
 
 export default function Home() {
   const dispatch = useDispatch<AppDispatch>();
   const place = useSelector((s: RootState) => s.place);
+  const [savedCount, setSavedCount] = useState(0);
+  const shareChecked = useRef(false);
+
+  // A share link (?c=US&city=New+York&label=…) opens straight into results.
+  useEffect(() => {
+    if (shareChecked.current) return;
+    shareChecked.current = true;
+    const shared = parseShareSearch(window.location.search);
+    if (shared) dispatch(setPlace(shared));
+  }, [dispatch]);
+
+  useEffect(() => {
+    const refresh = () => setSavedCount(loadSaved().length);
+    refresh();
+    window.addEventListener(SAVED_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(SAVED_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [place.phase]);
 
   useEffect(() => {
     if (place.phase === "loading") {
@@ -26,6 +55,14 @@ export default function Home() {
           <span className="kicker">Est. for people who work across clocks</span>
           <div className="flex items-center gap-4">
             <span className="kicker hidden sm:block">Vol. 1 — The World Atlas</span>
+            <button
+              type="button"
+              onClick={() => dispatch(showSaved())}
+              className="kicker cursor-pointer underline decoration-dotted underline-offset-4"
+              style={{ color: "var(--accent)" }}
+            >
+              Saved places{savedCount > 0 ? ` (${savedCount})` : ""}
+            </button>
             <HourCycleToggle />
           </div>
         </div>
@@ -66,6 +103,7 @@ export default function Home() {
           <Loader city={place.cityName} country={place.countryName} />
         )}
         {place.phase === "results" && <Results />}
+        {place.phase === "saved" && <SavedPlaces />}
       </div>
 
       <footer className="mx-auto max-w-5xl mt-14">
