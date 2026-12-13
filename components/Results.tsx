@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { Button, DatePicker, InputNumber, Select } from "antd";
+import { Button, DatePicker, Dropdown, InputNumber, Select } from "antd";
 import dayjs from "dayjs";
 import { useDispatch, useSelector } from "react-redux";
 import { DAY_NAMES, findCountry } from "@/lib/data";
@@ -95,13 +95,13 @@ function CalendarChoices({
   return (
     <div className="flex flex-wrap items-center gap-2 mt-3">
       <span className="kicker">{label}</span>
-      <Button size="small" href={links.google} target="_blank" rel="noreferrer">
+      <Button size="small" className="calendar-btn" href={links.google} target="_blank" rel="noreferrer">
         Google Calendar
       </Button>
-      <Button size="small" href={links.outlook} target="_blank" rel="noreferrer">
+      <Button size="small" className="calendar-btn" href={links.outlook} target="_blank" rel="noreferrer">
         Outlook
       </Button>
-      <Button size="small" onClick={onIcs}>
+      <Button size="small" className="calendar-btn" onClick={onIcs}>
         .ics file
       </Button>
     </div>
@@ -553,41 +553,75 @@ export default function Results() {
                 <p className="mt-3">Today is not a public holiday there.</p>
               )}
               <ul className="mt-3 space-y-2">
-                {upcoming.map((h) => (
-                  <li key={h.date} className="flex justify-between gap-3 border-b border-dashed pb-1" style={{ borderColor: "var(--rule)" }}>
-                    <span>
-                      <strong>{h.name}</strong>
-                      <span className="opacity-60"> — {h.date}</span>
-                    </span>
-                    <span className="font-mono-d whitespace-nowrap">
-                      {daysUntil(h.date, now) === 0 ? "today" : `in ${daysUntil(h.date, now)}d`}
-                    </span>
-                  </li>
-                ))}
-                {upcoming.length === 0 && <li>No more listed holidays coming up.</li>}
-              </ul>
-              {upcoming.length > 0 && (
-                <CalendarChoices
-                  label="Add next holiday"
-                  links={holidayCalendarLinks({
-                    holidayName: upcoming[0].name,
-                    dateStr: upcoming[0].date,
+                {upcoming.map((h) => {
+                  const links = holidayCalendarLinks({
+                    holidayName: h.name,
+                    dateStr: h.date,
                     cityName: place.cityName,
                     countryName: place.countryName,
-                  })}
-                  onIcs={() =>
-                    downloadIcs(
-                      `holiday-${upcoming[0].date}.ics`,
-                      buildHolidayIcs({
-                        holidayName: upcoming[0].name,
-                        dateStr: upcoming[0].date,
-                        cityName: place.cityName,
-                        countryName: place.countryName,
-                      }),
-                    )
-                  }
-                />
-              )}
+                  });
+                  return (
+                    <li key={h.date} className="flex items-center justify-between gap-3 border-b border-dashed pb-2" style={{ borderColor: "var(--rule)" }}>
+                      <span>
+                        <strong>{h.name}</strong>
+                        <span className="opacity-60"> — {h.date}</span>
+                      </span>
+                      <span className="flex items-center gap-2 whitespace-nowrap">
+                        <span className="font-mono-d">
+                          {daysUntil(h.date, now) === 0 ? "today" : `in ${daysUntil(h.date, now)}d`}
+                        </span>
+                        <Dropdown
+                          trigger={["click"]}
+                          menu={{
+                            className: "calendar-menu",
+                            items: [
+                              {
+                                key: "google",
+                                label: (
+                                  <a href={links.google} target="_blank" rel="noreferrer">
+                                    Google Calendar
+                                  </a>
+                                ),
+                              },
+                              {
+                                key: "outlook",
+                                label: (
+                                  <a href={links.outlook} target="_blank" rel="noreferrer">
+                                    Outlook
+                                  </a>
+                                ),
+                              },
+                              {
+                                key: "ics",
+                                label: ".ics file",
+                                onClick: () =>
+                                  downloadIcs(
+                                    `holiday-${h.date}.ics`,
+                                    buildHolidayIcs({
+                                      holidayName: h.name,
+                                      dateStr: h.date,
+                                      cityName: place.cityName,
+                                      countryName: place.countryName,
+                                    }),
+                                  ),
+                              },
+                            ],
+                          }}
+                        >
+                          <Button
+                            size="small"
+                            className="calendar-btn"
+                            aria-label={`Add ${h.name} to calendar`}
+                          >
+                            + Calendar
+                          </Button>
+                        </Dropdown>
+                      </span>
+                    </li>
+                  );
+                })}
+                {upcoming.length === 0 && <li>No more listed holidays coming up.</li>}
+              </ul>
               {nextLongWeekend && (
                 <p className="mt-3 text-sm">
                   Next long weekend there: {nextLongWeekend.dayCount} days,{" "}
@@ -756,7 +790,7 @@ export default function Results() {
       </div>
 
       {/* future date — full width below the masonry, as before */}
-      <section className="card p-5">
+      <section className="card p-5 md:mt-5">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 07 — A date ahead</p>
           <h3 className="font-serif-d text-2xl font-black mt-1">Check a future date</h3>
           <div className="grid gap-x-10 gap-y-3 mt-3 sm:grid-cols-[auto_1fr]">

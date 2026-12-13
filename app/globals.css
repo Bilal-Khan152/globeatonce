@@ -320,6 +320,43 @@ input[type="checkbox"] {
   width: 100%;
 }
 
+/* calendar buttons: same chip family as the Saved Places button — paper
+   background, ink border, hard shadow, so they stay clearly visible in
+   both light and dark themes */
+.calendar-btn.ant-btn {
+  background: var(--paper-card) !important;
+  color: var(--ink) !important;
+  border: 1.5px solid var(--ink) !important;
+  border-radius: 2px !important;
+  box-shadow: 3px 3px 0 var(--shadow);
+  font-weight: 600;
+}
+.calendar-btn.ant-btn:hover,
+.calendar-btn.ant-btn:focus-visible {
+  color: var(--accent) !important;
+  border-color: var(--accent) !important;
+  box-shadow: 3px 3px 0 var(--accent);
+}
+.calendar-menu.ant-dropdown-menu {
+  background: var(--paper-card);
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 4px 4px 0 var(--shadow);
+  padding: 4px;
+}
+.calendar-menu .ant-dropdown-menu-item {
+  color: var(--ink);
+  border-radius: 2px;
+  font-weight: 600;
+}
+.calendar-menu .ant-dropdown-menu-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.calendar-menu .ant-dropdown-menu-item a {
+  color: inherit;
+}
+
 /* antd tuned to the almanac theme */
 .ant-select-selector,
 .ant-input {
