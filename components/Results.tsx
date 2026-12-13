@@ -6,7 +6,12 @@ import { Button, DatePicker, Dropdown, InputNumber, Select } from "antd";
 import dayjs from "dayjs";
 import { useDispatch, useSelector } from "react-redux";
 import { DAY_NAMES, findCountry } from "@/lib/data";
-import { AppDispatch, RootState, backToEntry } from "@/lib/store";
+import {
+  AppDispatch,
+  RootState,
+  backToComparison,
+  backToEntry,
+} from "@/lib/store";
 import {
   formatClock,
   formatDateLine,
@@ -389,7 +394,21 @@ export default function Results() {
             {placeSaved ? "Saved ✓" : "Save this place"}
           </Button>
           <Button onClick={copyLink}>{copied ? "Link copied ✓" : "Copy link"}</Button>
-          <Button onClick={() => dispatch(backToEntry())}>← Check another place</Button>
+          {place.resultsFromCompare ? (
+            <>
+              <Button
+                className="calendar-btn"
+                onClick={() => dispatch(backToComparison())}
+              >
+                ← Back to comparison
+              </Button>
+              <Button onClick={() => dispatch(backToEntry())}>
+                Check another place
+              </Button>
+            </>
+          ) : (
+            <Button onClick={() => dispatch(backToEntry())}>← Check another place</Button>
+          )}
         </div>
       </div>
 

@@ -6,14 +6,9 @@ import {
   persistManualYourPlace,
 } from "./pro";
 
-export type Phase = "entry" | "loading" | "results" | "saved";
+export type Phase = "entry" | "loading" | "results" | "saved" | "compare";
 
-export interface PlaceState {
-  phase: Phase;
-  // Where Saved places was opened from, so its back button returns
-  // there (the results page with its state intact, or the entry form)
-  // instead of always dumping the user on the entry form.
-  returnTo: "entry" | "results";
+export interface PlaceInput {
   label: string;
   countryCode: string;
   countryName: string;
@@ -23,9 +18,26 @@ export interface PlaceState {
   workEnd: number;
 }
 
+export interface PlaceState extends PlaceInput {
+  phase: Phase;
+  // Where Saved places was opened from, so its back button returns
+  // there (results / comparison with state intact, or the entry form)
+  // instead of always dumping the user on the entry form.
+  returnTo: "entry" | "results" | "compare";
+  /** Places in the current multi-place comparison (empty when single). */
+  comparison: PlaceInput[];
+  /** Full results were opened from the comparison — back returns there. */
+  resultsFromCompare: boolean;
+  /** Places to pre-tick in group call (set from the comparison). */
+  groupSeed: PlaceInput[];
+}
+
 const initialState: PlaceState = {
   phase: "entry",
   returnTo: "entry",
+  comparison: [],
+  resultsFromCompare: false,
+  groupSeed: [],
   label: "",
   countryCode: "",
   countryName: "",
@@ -39,30 +51,68 @@ const placeSlice = createSlice({
   name: "place",
   initialState,
   reducers: {
-    setPlace(
-      state,
-      action: PayloadAction<Omit<PlaceState, "phase" | "returnTo">>,
-    ) {
+    setPlace(state, action: PayloadAction<PlaceInput>) {
       Object.assign(state, action.payload);
+      state.comparison = [];
+      state.resultsFromCompare = false;
+      state.phase = "loading";
+    },
+    /** Entry submit: one place keeps today's flow; many open comparison. */
+    setPlaces(state, action: PayloadAction<PlaceInput[]>) {
+      const places = action.payload;
+      if (places.length === 0) return;
+      Object.assign(state, places[0]);
+      state.comparison = places.length > 1 ? places : [];
+      state.resultsFromCompare = false;
       state.phase = "loading";
     },
     showResults(state) {
+      state.phase = state.comparison.length > 1 ? "compare" : "results";
+    },
+    /** Open one comparison card's full page; back returns to comparison. */
+    openComparisonPlace(state, action: PayloadAction<PlaceInput>) {
+      Object.assign(state, action.payload);
+      state.resultsFromCompare = true;
       state.phase = "results";
+    },
+    backToComparison(state) {
+      if (state.comparison.length > 1) {
+        state.resultsFromCompare = false;
+        state.phase = "compare";
+      } else {
+        state.phase = "entry";
+      }
+    },
+    /** Comparison → Saved places with these places pre-ticked for group call. */
+    openGroupCall(state, action: PayloadAction<PlaceInput[]>) {
+      state.groupSeed = action.payload.slice(0, 4);
+      state.returnTo = "compare";
+      state.phase = "saved";
+    },
+    clearGroupSeed(state) {
+      state.groupSeed = [];
     },
     backToEntry(state) {
       state.phase = "entry";
       state.returnTo = "entry";
+      state.comparison = [];
+      state.resultsFromCompare = false;
     },
     showSaved(state) {
       // Remember the screen we came from. Re-tapping Saved places while
       // already there (or during the loader) keeps the earlier origin.
       if (state.phase === "results") state.returnTo = "results";
+      else if (state.phase === "compare") state.returnTo = "compare";
       else if (state.phase === "entry") state.returnTo = "entry";
       state.phase = "saved";
     },
     backFromSaved(state) {
-      state.phase =
-        state.returnTo === "results" && state.cityName ? "results" : "entry";
+      if (state.returnTo === "compare" && state.comparison.length > 1) {
+        state.phase = "compare";
+      } else {
+        state.phase =
+          state.returnTo === "results" && state.cityName ? "results" : "entry";
+      }
     },
     setWorkHours(state, action: PayloadAction<{ start: number; end: number }>) {
       state.workStart = action.payload.start;
@@ -73,7 +123,12 @@ const placeSlice = createSlice({
 
 export const {
   setPlace,
+  setPlaces,
   showResults,
+  openComparisonPlace,
+  backToComparison,
+  openGroupCall,
+  clearGroupSeed,
   backToEntry,
   showSaved,
   backFromSaved,

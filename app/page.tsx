@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import Comparison from "@/components/Comparison";
 import EntryForm from "@/components/EntryForm";
 import HourCycleToggle from "@/components/HourCycleToggle";
 import Loader from "@/components/Loader";
@@ -9,13 +10,19 @@ import Results from "@/components/Results";
 import SavedPlaces from "@/components/SavedPlaces";
 import ThemeToggle from "@/components/ThemeToggle";
 import YourPlaceLine from "@/components/YourPlaceLine";
-import { SAVED_EVENT, loadSaved, parseShareSearch } from "@/lib/pro";
+import {
+  SAVED_EVENT,
+  loadSaved,
+  parseMultiShareSearch,
+  parseShareSearch,
+} from "@/lib/pro";
 import {
   AppDispatch,
   RootState,
   backToEntry,
   initYourPlace,
   setPlace,
+  setPlaces,
   setSessionYourPlace,
   showResults,
   showSaved,
@@ -35,6 +42,12 @@ export default function Home() {
     if (shareChecked.current) return;
     shareChecked.current = true;
     dispatch(initYourPlace());
+    const multi = parseMultiShareSearch(window.location.search);
+    if (multi) {
+      if (multi.yourPlace) dispatch(setSessionYourPlace(multi.yourPlace));
+      dispatch(setPlaces(multi.places));
+      return;
+    }
     const shared = parseShareSearch(window.location.search);
     if (shared) {
       if (shared.yourPlace) dispatch(setSessionYourPlace(shared.yourPlace));
@@ -118,16 +131,24 @@ export default function Home() {
         {place.phase === "entry" && (
           <>
             <p className="mx-auto max-w-xl text-center mb-5">
-              Pick a country and city — see their time, date, holidays and money in one glance.
+              Pick places — see their time, date, holidays and money in one glance.
             </p>
             <YourPlaceLine />
             <EntryForm />
           </>
         )}
         {place.phase === "loading" && (
-          <Loader city={place.cityName} country={place.countryName} />
+          <Loader
+            city={
+              place.comparison.length > 1
+                ? `${place.comparison.length} places`
+                : place.cityName
+            }
+            country={place.comparison.length > 1 ? "the atlas" : place.countryName}
+          />
         )}
         {place.phase === "results" && <Results />}
+        {place.phase === "compare" && <Comparison />}
         {place.phase === "saved" && <SavedPlaces />}
       </div>
 

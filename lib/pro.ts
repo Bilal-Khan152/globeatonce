@@ -338,6 +338,64 @@ export function parseShareSearch(search: string): SharePlace | null {
   };
 }
 
+/** Multi-place comparison link: one `p=CODE|City|Label` per place. */
+export function buildMultiShareSearch(
+  places: { countryCode: string; cityName: string; label: string }[],
+  yourPlace?: YourPlace | null,
+): string {
+  const params = new URLSearchParams();
+  for (const p of places.slice(0, 6)) {
+    params.append(
+      "p",
+      [p.countryCode, p.cityName, p.label.trim()].join("|"),
+    );
+  }
+  if (yourPlace) {
+    params.set("yc", yourPlace.countryCode);
+    params.set("ycity", yourPlace.cityName);
+  }
+  return `?${params.toString()}`;
+}
+
+export interface MultiShare {
+  places: SharePlace[];
+  yourPlace?: YourPlace;
+}
+
+/** Parse a multi-place link; needs at least 2 valid places. */
+export function parseMultiShareSearch(search: string): MultiShare | null {
+  const params = new URLSearchParams(
+    search.startsWith("?") ? search.slice(1) : search,
+  );
+  const raw = params.getAll("p");
+  if (raw.length < 2) return null;
+  const places: SharePlace[] = [];
+  for (const entry of raw.slice(0, 6)) {
+    const [code, cityName, ...labelParts] = entry.split("|");
+    if (!code || !cityName) continue;
+    const country = findCountry(code.toUpperCase());
+    const city = country?.cities.find(
+      (x) => x.name.toLowerCase() === cityName.toLowerCase(),
+    );
+    if (!country || !city) continue;
+    places.push({
+      label: labelParts.join("|").slice(0, 80),
+      countryCode: country.code,
+      countryName: country.name,
+      cityName: city.name,
+      tz: city.tz,
+      workStart: country.workStart,
+      workEnd: country.workEnd,
+    });
+  }
+  if (places.length < 2) return null;
+  const yc = params.get("yc");
+  const ycity = params.get("ycity");
+  const yourPlace =
+    yc && ycity ? (makeYourPlace(yc, ycity) ?? undefined) : undefined;
+  return { places, yourPlace };
+}
+
 // ---------------------------------------------------------- future date ---
 
 export interface FutureCheck {

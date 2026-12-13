@@ -20,6 +20,7 @@ import {
   RootState,
   backFromSaved,
   backToEntry,
+  clearGroupSeed,
   setPlace,
 } from "@/lib/store";
 import {
@@ -114,6 +115,7 @@ export default function SavedPlaces() {
   const hourCycle = useSelector((s: RootState) => s.prefs.hourCycle);
   const returnTo = useSelector((s: RootState) => s.place.returnTo);
   const returnCity = useSelector((s: RootState) => s.place.cityName);
+  const groupSeed = useSelector((s: RootState) => s.place.groupSeed);
   const [saved, setSaved] = useState<SavedPlace[]>([]);
   const [now, setNow] = useState(() => new Date());
   const [holidayByCountry, setHolidayByCountry] = useState<
@@ -143,6 +145,21 @@ export default function SavedPlaces() {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
+
+  // Arriving from a comparison's "Group call time": pre-tick those places
+  // (as ad-hoc picks, max four) once, then clear the seed.
+  useEffect(() => {
+    if (groupSeed.length === 0) return;
+    setAdhoc(
+      groupSeed.slice(0, MAX_GROUP).map((p, i) => ({
+        ...p,
+        id: `adhoc|${p.countryCode}|${p.cityName}|seed${i}`,
+      })),
+    );
+    setGroupIds([]);
+    dispatch(clearGroupSeed());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupSeed]);
 
   useEffect(() => {
     let alive = true;
@@ -368,11 +385,13 @@ export default function SavedPlaces() {
             className="calendar-btn"
             onClick={() => dispatch(backFromSaved())}
           >
-            {returnTo === "results" && returnCity
-              ? `← Back to ${returnCity}`
-              : "← Back"}
+            {returnTo === "compare"
+              ? "← Back to comparison"
+              : returnTo === "results" && returnCity
+                ? `← Back to ${returnCity}`
+                : "← Back"}
           </Button>
-          {returnTo === "results" && (
+          {(returnTo === "results" || returnTo === "compare") && (
             <Button onClick={() => dispatch(backToEntry())}>
               Check another place
             </Button>
