@@ -13,6 +13,7 @@ import { SAVED_EVENT, loadSaved, parseShareSearch } from "@/lib/pro";
 import {
   AppDispatch,
   RootState,
+  backToEntry,
   initYourPlace,
   setPlace,
   setSessionYourPlace,
@@ -83,12 +84,17 @@ export default function Home() {
             <ThemeToggle />
           </div>
         </div>
-        <div className="mt-4 flex items-center gap-4 sm:gap-5">
+        <button
+          type="button"
+          onClick={() => dispatch(backToEntry())}
+          aria-label="Globe At Once — back to start"
+          title="Back to start"
+          className="mt-4 flex cursor-pointer items-center gap-4 text-left sm:gap-5"
+        >
           <div
             className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full sm:h-24 sm:w-24"
             style={{ boxShadow: "0 0 0 1px var(--rule)" }}
-            role="img"
-            aria-label="Globe At Once logo"
+            aria-hidden="true"
           >
             <div className="logo-globe-strip" aria-hidden="true">
               <div className="logo-globe-face" />
@@ -104,7 +110,7 @@ export default function Home() {
               Before you message them, know their time.
             </p>
           </div>
-        </div>
+        </button>
         <div className="rule-double mt-4" />
       </header>
 

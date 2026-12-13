@@ -10,6 +10,10 @@ export type Phase = "entry" | "loading" | "results" | "saved";
 
 export interface PlaceState {
   phase: Phase;
+  // Where Saved places was opened from, so its back button returns
+  // there (the results page with its state intact, or the entry form)
+  // instead of always dumping the user on the entry form.
+  returnTo: "entry" | "results";
   label: string;
   countryCode: string;
   countryName: string;
@@ -21,6 +25,7 @@ export interface PlaceState {
 
 const initialState: PlaceState = {
   phase: "entry",
+  returnTo: "entry",
   label: "",
   countryCode: "",
   countryName: "",
@@ -34,7 +39,10 @@ const placeSlice = createSlice({
   name: "place",
   initialState,
   reducers: {
-    setPlace(state, action: PayloadAction<Omit<PlaceState, "phase">>) {
+    setPlace(
+      state,
+      action: PayloadAction<Omit<PlaceState, "phase" | "returnTo">>,
+    ) {
       Object.assign(state, action.payload);
       state.phase = "loading";
     },
@@ -43,9 +51,18 @@ const placeSlice = createSlice({
     },
     backToEntry(state) {
       state.phase = "entry";
+      state.returnTo = "entry";
     },
     showSaved(state) {
+      // Remember the screen we came from. Re-tapping Saved places while
+      // already there (or during the loader) keeps the earlier origin.
+      if (state.phase === "results") state.returnTo = "results";
+      else if (state.phase === "entry") state.returnTo = "entry";
       state.phase = "saved";
+    },
+    backFromSaved(state) {
+      state.phase =
+        state.returnTo === "results" && state.cityName ? "results" : "entry";
     },
     setWorkHours(state, action: PayloadAction<{ start: number; end: number }>) {
       state.workStart = action.payload.start;
@@ -54,8 +71,14 @@ const placeSlice = createSlice({
   },
 });
 
-export const { setPlace, showResults, backToEntry, showSaved, setWorkHours } =
-  placeSlice.actions;
+export const {
+  setPlace,
+  showResults,
+  backToEntry,
+  showSaved,
+  backFromSaved,
+  setWorkHours,
+} = placeSlice.actions;
 
 // ---- user preferences -------------------------------------------------
 // The 12h/24h clock choice. Default 24h; persisted in localStorage so the

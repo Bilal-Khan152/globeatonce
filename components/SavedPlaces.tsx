@@ -15,7 +15,13 @@ import {
   persistSaved,
   removeSaved,
 } from "@/lib/pro";
-import { AppDispatch, RootState, backToEntry, setPlace } from "@/lib/store";
+import {
+  AppDispatch,
+  RootState,
+  backFromSaved,
+  backToEntry,
+  setPlace,
+} from "@/lib/store";
 import {
   formatClock,
   formatDateLine,
@@ -37,6 +43,8 @@ function todayStrIn(tz: string, now: Date): string {
 export default function SavedPlaces() {
   const dispatch = useDispatch<AppDispatch>();
   const hourCycle = useSelector((s: RootState) => s.prefs.hourCycle);
+  const returnTo = useSelector((s: RootState) => s.place.returnTo);
+  const returnCity = useSelector((s: RootState) => s.place.cityName);
   const [saved, setSaved] = useState<SavedPlace[]>([]);
   const [now, setNow] = useState(() => new Date());
   const [holidayByCountry, setHolidayByCountry] = useState<
@@ -175,9 +183,21 @@ export default function SavedPlaces() {
             Saved places
           </h2>
         </div>
-        <Button onClick={() => dispatch(backToEntry())}>
-          ← Check another place
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            className="calendar-btn"
+            onClick={() => dispatch(backFromSaved())}
+          >
+            {returnTo === "results" && returnCity
+              ? `← Back to ${returnCity}`
+              : "← Back"}
+          </Button>
+          {returnTo === "results" && (
+            <Button onClick={() => dispatch(backToEntry())}>
+              Check another place
+            </Button>
+          )}
+        </div>
       </div>
 
       {saved.length === 0 ? (
