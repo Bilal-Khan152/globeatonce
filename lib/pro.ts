@@ -3,6 +3,7 @@
 
 import { COUNTRIES, findCountry } from "./data";
 import { HOLIDAYS_BACKUP } from "./holidays-backup";
+import { TZ_TO_COUNTRY } from "./tz-country";
 import {
   ClockChange,
   nextClockChange,
@@ -96,6 +97,116 @@ export function isSaved(
   return list.some((p) => p.id === savedId(place));
 }
 
+
+// ------------------------------------------------------------ your place ---
+
+/** The visitor's own side of the comparison. */
+export interface YourPlace {
+  countryCode: string;
+  countryName: string;
+  cityName: string;
+  tz: string;
+}
+
+export const YOUR_PLACE_KEY = "globeatonce:yourPlace";
+
+/** Validate a country+city pair against the real data. */
+export function makeYourPlace(
+  countryCode: string,
+  cityName: string,
+): YourPlace | null {
+  const country = findCountry(countryCode.toUpperCase());
+  if (!country) return null;
+  const city = country.cities.find(
+    (x) => x.name.toLowerCase() === cityName.toLowerCase(),
+  );
+  if (!city) return null;
+  return {
+    countryCode: country.code,
+    countryName: country.name,
+    cityName: city.name,
+    tz: city.tz,
+  };
+}
+
+/**
+ * Default your-place from the browser zone: zone -> country, then the
+ * zone's own city if the country lists it, else the first listed city
+ * sharing the zone, else the country's first city. Null when the zone
+ * is unmapped (e.g. Etc/UTC) — the app then keeps browser-zone behavior.
+ */
+export function deriveBrowserYourPlace(browserTz: string): YourPlace | null {
+  const code = TZ_TO_COUNTRY[browserTz];
+  if (!code) return null;
+  const country = findCountry(code);
+  if (!country || country.cities.length === 0) return null;
+  const zoneCity = browserTz.split("/").pop()?.replace(/_/g, " ") ?? "";
+  const city =
+    country.cities.find(
+      (x) => x.name.toLowerCase() === zoneCity.toLowerCase() && x.tz === browserTz,
+    ) ??
+    country.cities.find(
+      (x) => x.name.toLowerCase() === zoneCity.toLowerCase(),
+    ) ??
+    country.cities.find((x) => x.tz === browserTz) ??
+    country.cities[0];
+  return {
+    countryCode: country.code,
+    countryName: country.name,
+    cityName: city.name,
+    tz: city.tz,
+  };
+}
+
+export function loadManualYourPlace(storage?: StorageLike): YourPlace | null {
+  const store =
+    storage ?? (typeof window !== "undefined" ? window.localStorage : null);
+  if (!store) return null;
+  try {
+    const raw = store.getItem(YOUR_PLACE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed.countryCode !== "string" ||
+      typeof parsed.cityName !== "string"
+    )
+      return null;
+    return makeYourPlace(parsed.countryCode, parsed.cityName);
+  } catch {
+    return null;
+  }
+}
+
+export function persistManualYourPlace(
+  place: YourPlace | null,
+  storage?: StorageLike & { removeItem?: (key: string) => void },
+): void {
+  const store =
+    storage ?? (typeof window !== "undefined" ? window.localStorage : null);
+  if (!store) return;
+  try {
+    if (place) {
+      store.setItem(
+        YOUR_PLACE_KEY,
+        JSON.stringify({ countryCode: place.countryCode, cityName: place.cityName }),
+      );
+    } else if (store.removeItem) {
+      store.removeItem(YOUR_PLACE_KEY);
+    }
+  } catch {
+    // Storage unavailable — the choice still applies for this session.
+  }
+}
+
+export function sameYourPlace(
+  a: YourPlace | null | undefined,
+  b: YourPlace | null | undefined,
+): boolean {
+  if (!a || !b) return false;
+  return a.countryCode === b.countryCode && a.cityName === b.cityName;
+}
+
 // -------------------------------------------------------------- holidays ---
 
 export interface Holiday {
@@ -164,6 +275,8 @@ export async function fetchHolidays(
 // ------------------------------------------------------------ share link ---
 
 export interface SharePlace {
+  /** Sender's your-place, when the link carries one (session-only). */
+  yourPlace?: YourPlace;
   label: string;
   countryCode: string;
   countryName: string;
@@ -173,16 +286,25 @@ export interface SharePlace {
   workEnd: number;
 }
 
-export function buildShareSearch(place: {
-  countryCode: string;
-  cityName: string;
-  label: string;
-}): string {
+export function buildShareSearch(
+  place: {
+    countryCode: string;
+    cityName: string;
+    label: string;
+  },
+  /** Included only when the sender's your-place is a manual/session choice
+   *  that differs from their browser default — caller decides. */
+  yourPlace?: YourPlace | null,
+): string {
   const params = new URLSearchParams({
     c: place.countryCode,
     city: place.cityName,
   });
   if (place.label.trim()) params.set("label", place.label.trim());
+  if (yourPlace) {
+    params.set("yc", yourPlace.countryCode);
+    params.set("ycity", yourPlace.cityName);
+  }
   return `?${params.toString()}`;
 }
 
@@ -200,7 +322,12 @@ export function parseShareSearch(search: string): SharePlace | null {
     (x) => x.name.toLowerCase() === cityName.toLowerCase(),
   );
   if (!city) return null;
+  const yc = params.get("yc");
+  const ycity = params.get("ycity");
+  const yourPlace =
+    yc && ycity ? (makeYourPlace(yc, ycity) ?? undefined) : undefined;
   return {
+    yourPlace,
     label: (params.get("label") ?? "").slice(0, 80),
     countryCode: country.code,
     countryName: country.name,

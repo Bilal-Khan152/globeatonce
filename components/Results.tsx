@@ -47,6 +47,7 @@ import {
   persistSaved,
   refineClockChange,
   removeSaved,
+  sameYourPlace,
   savedId,
 } from "@/lib/pro";
 import { TZ_TO_COUNTRY } from "@/lib/tz-country";
@@ -134,15 +135,22 @@ export default function Results() {
   });
   const extras = EXTRAS[place.countryCode];
 
-  const visitorTz = useMemo(
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
-    [],
-  );
-
-  // The browser tells us only the visitor's time zone. The zone-to-country
-  // map turns that into their country, and the almanac data into their
-  // currency — the two things the converter inside the almanac box needs.
-  const visitorCountryCode = TZ_TO_COUNTRY[visitorTz];
+  // Your place: the visitor's own side of the comparison. Manual/session
+  // choice wins; default is derived from the browser zone. Unmapped
+  // browser zone with no choice keeps the raw browser zone, as before.
+  const yourPlace = useSelector((s: RootState) => s.yourPlace);
+  const visitorTz =
+    yourPlace.place?.tz ??
+    yourPlace.browserTz ??
+    Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const visitorCountryCode =
+    yourPlace.place?.countryCode ?? TZ_TO_COUNTRY[visitorTz];
+  const visitorCountry = visitorCountryCode
+    ? findCountry(visitorCountryCode)
+    : undefined;
+  const visitorWeekend = visitorCountry?.weekend ?? [0, 6];
+  const visitorWorkStart = visitorCountry?.workStart ?? 9;
+  const visitorWorkEnd = visitorCountry?.workEnd ?? 17;
   const visitorCurrency = visitorCountryCode
     ? EXTRAS[visitorCountryCode]?.currencyCode || undefined
     : undefined;
@@ -243,9 +251,19 @@ export default function Results() {
     : null;
   const strip = useMemo(
     () =>
-      overlapStrip(place.tz, visitorTz, now, weekend, [0, 6], workStart, workEnd),
+      overlapStrip(
+        place.tz,
+        visitorTz,
+        now,
+        weekend,
+        visitorWeekend,
+        workStart,
+        workEnd,
+        visitorWorkStart,
+        visitorWorkEnd,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [place.tz, visitorTz, workStart, workEnd],
+    [place.tz, visitorTz, workStart, workEnd, visitorCountryCode],
   );
   const overlapRanges = useMemo(() => {
     const ranges: string[] = [];
@@ -279,7 +297,10 @@ export default function Results() {
     const p = zonedParts(place.tz, now);
     const startUtc = zonedTimeToUtc(place.tz, p.year, p.month, p.day, 9, 0);
     const endUtc = zonedTimeToUtc(place.tz, p.year, p.month, p.day, 18, 0);
-    return `${hourLabel(9, hourCycle)}–${hourLabel(18, hourCycle)} in ${place.cityName} today is ${formatClock(visitorTz, startUtc, hourCycle)}–${formatClock(visitorTz, endUtc, hourCycle)} in your time (${visitorTz.replace("_", " ")}).`;
+    const yourWhere = yourPlace.place
+      ? `${yourPlace.place.cityName}, ${yourPlace.place.countryName}`
+      : visitorTz.replace("_", " ");
+    return `${hourLabel(9, hourCycle)}–${hourLabel(18, hourCycle)} in ${place.cityName} today is ${formatClock(visitorTz, startUtc, hourCycle)}–${formatClock(visitorTz, endUtc, hourCycle)} in your time (${yourWhere}).`;
   })();
 
   const placeSaved = isSaved(savedList, place);
@@ -300,7 +321,15 @@ export default function Results() {
   };
 
   const copyLink = async () => {
-    const url = `${window.location.origin}${window.location.pathname}${buildShareSearch(place)}`;
+    // Carry your-place in the link only when it is a manual/session
+    // choice that differs from the browser default.
+    const carryYourPlace =
+      (yourPlace.source === "manual" || yourPlace.source === "session") &&
+      yourPlace.place &&
+      !sameYourPlace(yourPlace.place, yourPlace.browserPlace)
+        ? yourPlace.place
+        : null;
+    const url = `${window.location.origin}${window.location.pathname}${buildShareSearch(place, carryYourPlace)}`;
     try {
       await navigator.clipboard.writeText(url);
     } catch {
@@ -369,7 +398,10 @@ export default function Results() {
               {status}
             </p>
             <p className="font-mono-d mt-1">{formatGap(gap)}</p>
-            <p className="text-sm opacity-70">your clock: {formatClock(visitorTz, now, hourCycle)}</p>
+            <p className="text-sm opacity-70">
+              your clock{yourPlace.place ? ` in ${yourPlace.place.cityName}` : ""}:{" "}
+              {formatClock(visitorTz, now, hourCycle)}
+            </p>
           </div>
         </div>
       </section>
@@ -590,7 +622,7 @@ export default function Results() {
             </ul>
           ) : (
             <p className="mt-3">
-              No overlap between {hourLabel(workStart, hourCycle)}–{hourLabel(workEnd, hourCycle)} there and {hourLabel(9, hourCycle)}–{hourLabel(17, hourCycle)} your time today —
+              No overlap between {hourLabel(workStart, hourCycle)}–{hourLabel(workEnd, hourCycle)} there and {hourLabel(visitorWorkStart, hourCycle)}–{hourLabel(visitorWorkEnd, hourCycle)} your time today —
               someone has to bend a little.
             </p>
           )}
@@ -644,7 +676,7 @@ export default function Results() {
                     {selectedCurrency}
                   </p>
                   <div className="flex items-center gap-2 mt-3 flex-wrap">
-                    <InputNumber
+                    <InputNumber autoComplete="off" name="convert-amount"
                       min={0}
                       value={convAmount}
                       onChange={(v) => setConvAmount(v ?? 0)}
@@ -694,7 +726,7 @@ export default function Results() {
           <div className="grid gap-x-10 gap-y-3 mt-3 sm:grid-cols-[auto_1fr]">
           <div>
             <label className="kicker block mb-2" htmlFor="future-date">Date</label>
-            <DatePicker
+            <DatePicker autoComplete="off" name="future-date-picker"
               id="future-date"
               value={dayjs(futureDate)}
               format="DD MMM YYYY"

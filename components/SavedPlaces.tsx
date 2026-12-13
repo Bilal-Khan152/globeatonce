@@ -48,10 +48,15 @@ export default function SavedPlaces() {
   const [adhocCountry, setAdhocCountry] = useState("");
   const [adhocCity, setAdhocCity] = useState("");
 
-  const visitorTz = useMemo(
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
-    [],
-  );
+  // Your place anchors the group day and every gap on this screen.
+  const yourPlace = useSelector((s: RootState) => s.yourPlace);
+  const visitorTz =
+    yourPlace.place?.tz ??
+    yourPlace.browserTz ??
+    Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const visitorCountry = yourPlace.place
+    ? findCountry(yourPlace.place.countryCode)
+    : undefined;
 
   useEffect(() => {
     setSaved(loadSaved());
@@ -139,11 +144,11 @@ export default function SavedPlaces() {
   };
 
   const visitor: OverlapPerson = {
-    name: "You",
+    name: yourPlace.place ? `You — ${yourPlace.place.cityName}` : "You",
     tz: visitorTz,
-    weekend: [0, 6],
-    workStart: 9,
-    workEnd: 17,
+    weekend: visitorCountry?.weekend ?? [0, 6],
+    workStart: visitorCountry?.workStart ?? 9,
+    workEnd: visitorCountry?.workEnd ?? 17,
   };
   const people: OverlapPerson[] = groupPlaces.map((p) => ({
     name: p.label ? `${p.label} — ${p.cityName}` : p.cityName,
@@ -155,7 +160,7 @@ export default function SavedPlaces() {
   const strip = useMemo(
     () => multiOverlapStrip(visitor, people, now),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visitorTz, JSON.stringify(people), now.getDate()],
+    [visitorTz, yourPlace.place?.countryCode, JSON.stringify(people), now.getDate()],
   );
   const ranges = overlapRangesUtc(strip);
 
@@ -240,7 +245,7 @@ export default function SavedPlaces() {
                         : "No holiday today."}
                 </p>
                 <label className="flex items-center gap-2 mt-3 cursor-pointer">
-                  <input
+                  <input autoComplete="off"
                     type="checkbox"
                     checked={groupIds.includes(p.id)}
                     disabled={!groupIds.includes(p.id) && groupFull}

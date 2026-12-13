@@ -8,11 +8,14 @@ import Loader from "@/components/Loader";
 import Results from "@/components/Results";
 import SavedPlaces from "@/components/SavedPlaces";
 import ThemeToggle from "@/components/ThemeToggle";
+import YourPlaceLine from "@/components/YourPlaceLine";
 import { SAVED_EVENT, loadSaved, parseShareSearch } from "@/lib/pro";
 import {
   AppDispatch,
   RootState,
+  initYourPlace,
   setPlace,
+  setSessionYourPlace,
   showResults,
   showSaved,
 } from "@/lib/store";
@@ -23,12 +26,19 @@ export default function Home() {
   const [savedCount, setSavedCount] = useState(0);
   const shareChecked = useRef(false);
 
-  // A share link (?c=US&city=New+York&label=…) opens straight into results.
+  // Your place first (manual choice wins, else browser), then a share
+  // link (?c=US&city=New+York&label=…) opens straight into results. A
+  // link carrying the sender's your-place (yc/ycity) applies it for this
+  // session only — the receiver's saved choice is never overwritten.
   useEffect(() => {
     if (shareChecked.current) return;
     shareChecked.current = true;
+    dispatch(initYourPlace());
     const shared = parseShareSearch(window.location.search);
-    if (shared) dispatch(setPlace(shared));
+    if (shared) {
+      if (shared.yourPlace) dispatch(setSessionYourPlace(shared.yourPlace));
+      dispatch(setPlace(shared));
+    }
   }, [dispatch]);
 
   useEffect(() => {
@@ -96,9 +106,10 @@ export default function Home() {
       <div className="mt-7">
         {place.phase === "entry" && (
           <>
-            <p className="mx-auto max-w-xl text-center mb-6">
+            <p className="mx-auto max-w-xl text-center mb-5">
               Pick a country and city — see their time, date, holidays and money in one glance.
             </p>
+            <YourPlaceLine />
             <EntryForm />
           </>
         )}

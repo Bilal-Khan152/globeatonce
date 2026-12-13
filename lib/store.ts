@@ -1,4 +1,10 @@
 import { configureStore, createSlice, PayloadAction } from "@reduxjs/toolkit";
+import {
+  YourPlace,
+  deriveBrowserYourPlace,
+  loadManualYourPlace,
+  persistManualYourPlace,
+} from "./pro";
 
 export type Phase = "entry" | "loading" | "results" | "saved";
 
@@ -91,8 +97,86 @@ const prefsSlice = createSlice({
 
 export const { setHourCycle } = prefsSlice.actions;
 
+
+// ---- your place ------------------------------------------------------
+// The visitor's own side of the comparison. Default: derived from the
+// browser zone. A manual choice persists in localStorage and wins on
+// reload. A share link may carry the sender's your-place — that applies
+// for the session only and never overwrites the saved manual choice.
+
+export type YourPlaceSource = "browser" | "manual" | "session";
+
+export interface YourPlaceState {
+  place: YourPlace | null;
+  source: YourPlaceSource | null;
+  browserTz: string;
+  browserPlace: YourPlace | null;
+  ready: boolean;
+}
+
+const yourPlaceInitial: YourPlaceState = {
+  place: null,
+  source: null,
+  browserTz: "",
+  browserPlace: null,
+  ready: false,
+};
+
+const yourPlaceSlice = createSlice({
+  name: "yourPlace",
+  initialState: yourPlaceInitial,
+  reducers: {
+    initYourPlace(state) {
+      if (state.ready || typeof window === "undefined") return;
+      const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const browserPlace = deriveBrowserYourPlace(browserTz);
+      const manual = loadManualYourPlace();
+      state.browserTz = browserTz;
+      state.browserPlace = browserPlace;
+      state.place = manual ?? browserPlace;
+      state.source = manual ? "manual" : browserPlace ? "browser" : null;
+      state.ready = true;
+    },
+    setManualYourPlace(state, action: PayloadAction<YourPlace>) {
+      state.place = action.payload;
+      state.source = "manual";
+      persistManualYourPlace(action.payload);
+    },
+    setSessionYourPlace(state, action: PayloadAction<YourPlace>) {
+      state.place = action.payload;
+      state.source = "session";
+    },
+    resetYourPlace(state) {
+      // From a share link's session place, go back to the receiver's own
+      // saved choice if there is one; otherwise back to the browser.
+      if (state.source === "session") {
+        const manual = loadManualYourPlace();
+        if (manual) {
+          state.place = manual;
+          state.source = "manual";
+          return;
+        }
+      }
+      persistManualYourPlace(null);
+      state.place = state.browserPlace;
+      state.source = state.browserPlace ? "browser" : null;
+    },
+  },
+});
+
+export const {
+  initYourPlace,
+  setManualYourPlace,
+  setSessionYourPlace,
+  resetYourPlace,
+} = yourPlaceSlice.actions;
+
 export const store = configureStore({
-  reducer: { place: placeSlice.reducer, prefs: prefsSlice.reducer },
+  reducer: {
+    place: placeSlice.reducer,
+    prefs: prefsSlice.reducer,
+    yourPlace: yourPlaceSlice.reducer,
+  },
 });
 
 export type RootState = ReturnType<typeof store.getState>;

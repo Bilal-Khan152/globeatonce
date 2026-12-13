@@ -23,11 +23,56 @@ const ThemeContext = createContext<{
 
 export const useThemeMode = () => useContext(ThemeContext);
 
+
+/**
+ * No browser suggestions in any field: the user types/picks himself.
+ * Chrome ignores autocomplete="off" on fields it classifies as address
+ * fields (a "Country" picker next to a "Name" field is exactly that),
+ * so every input also gets a non-address name and the data attributes
+ * password managers respect. AntD Select has no autoComplete prop in
+ * this version; rc-select already defaults its search input to "off",
+ * and this guard stamps the rest. A MutationObserver covers inputs
+ * that appear when the phase changes (results, saved places).
+ */
+function stampNoAutofill(root: ParentNode) {
+  root.querySelectorAll("input").forEach((input) => {
+    const set = (attr: string, value: string) => {
+      if (input.getAttribute(attr) !== value) input.setAttribute(attr, value);
+    };
+    set("autocomplete", "off");
+    set("data-form-type", "other");
+    set("data-1p-ignore", "true");
+    set("data-lpignore", "true");
+    if (input.classList.contains("ant-select-selection-search-input")) {
+      set("name", "globe-place-search");
+      set("spellcheck", "false");
+    }
+  });
+}
+
+function useNoAutofill() {
+  useEffect(() => {
+    stampNoAutofill(document);
+    const observer = new MutationObserver(() => stampNoAutofill(document));
+    // attributes too: a ticking re-render can strip the stamped name,
+    // and the guard puts it back (stamp only writes when different,
+    // so this cannot loop).
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["name", "autocomplete", "class"],
+    });
+    return () => observer.disconnect();
+  }, []);
+}
+
 export default function Providers({ children }: { children: ReactNode }) {
   // The inline script in layout.tsx sets data-theme before first paint
   // (saved choice, else the visitor's system preference). Start light for
   // SSR, then sync to whatever the script decided.
   const [mode, setMode] = useState<ThemeMode>("light");
+  useNoAutofill();
 
   useEffect(() => {
     setMode(

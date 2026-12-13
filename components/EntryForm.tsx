@@ -60,11 +60,11 @@ export default function EntryForm() {
 
         <div className="mt-5 space-y-4">
           <div>
-            <label className="kicker block mb-2" htmlFor="country">
+            <label className="kicker block mb-2" htmlFor="entry-place-a">
               Country
             </label>
             <Select
-              id="country"
+              id="entry-place-a"
               className="w-full"
               showSearch
               placeholder="Pick a country — start typing"
@@ -86,11 +86,11 @@ export default function EntryForm() {
           </div>
 
           <div>
-            <label className="kicker block mb-2" htmlFor="city">
+            <label className="kicker block mb-2" htmlFor="entry-place-b">
               City
             </label>
             <Select
-              id="city"
+              id="entry-place-b"
               className="w-full"
               showSearch
               placeholder={country ? "Pick the city" : "Pick a country first"}
@@ -112,11 +112,11 @@ export default function EntryForm() {
           </div>
 
           <div>
-            <label className="kicker block mb-2" htmlFor="label">
+            <label className="kicker block mb-2" htmlFor="entry-label">
               Name — optional, just a label
             </label>
-            <Input
-              id="label"
+            <Input autoComplete="off" name="place-label"
+              id="entry-label"
               placeholder="e.g. Sara in London — only you see this"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
