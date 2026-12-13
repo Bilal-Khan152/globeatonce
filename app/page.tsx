@@ -62,15 +62,20 @@ export default function Home() {
   return (
     <main className="min-h-screen px-4 py-6 sm:px-8">
       <header className="mx-auto max-w-5xl">
-        <div className="flex items-center justify-between gap-3 pb-2">
-          <span className="kicker">Est. for people who work across clocks</span>
+        <div className="flex items-center justify-end gap-3 pb-2 sm:justify-between">
+          <span className="kicker hidden sm:block">Est. for people who work across clocks</span>
           <div className="flex items-center gap-4">
             <span className="kicker hidden sm:block">Vol. 1 — The World Atlas</span>
             <button
               type="button"
               onClick={() => dispatch(showSaved())}
-              className="kicker cursor-pointer underline decoration-dotted underline-offset-4"
-              style={{ color: "var(--accent)" }}
+              className="font-mono-d cursor-pointer select-none whitespace-nowrap border-[1.5px] px-3 py-2 text-xs font-bold uppercase tracking-widest transition-colors duration-150 ease-out"
+              style={{
+                borderColor: "var(--ink)",
+                background: "var(--paper-card)",
+                color: "var(--accent)",
+                boxShadow: "3px 3px 0 var(--shadow)",
+              }}
             >
               Saved places{savedCount > 0 ? ` (${savedCount})` : ""}
             </button>
@@ -120,7 +125,7 @@ export default function Home() {
         {place.phase === "saved" && <SavedPlaces />}
       </div>
 
-      <footer className="mx-auto max-w-5xl mt-10">
+      <footer className="mx-auto max-w-5xl mt-8">
         <div className="rule-double pt-3 flex flex-wrap justify-between gap-2">
           <span className="kicker">Times: IANA zone data in your browser</span>
           <span className="kicker">Holidays: Nager.Date</span>

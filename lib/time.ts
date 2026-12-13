@@ -13,12 +13,27 @@ export interface ZonedParts {
   weekday: number; // 0 = Sunday
 }
 
+
+// Intl.DateTimeFormat construction is the expensive part of formatting;
+// the page formats clocks every second (and 48 strip titles per render),
+// so formatters are cached per locale+options instead of rebuilt.
+const dtfCache = new Map<string, Intl.DateTimeFormat>();
+function dtf(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = locale + JSON.stringify(options);
+  let f = dtfCache.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, options);
+    dtfCache.set(key, f);
+  }
+  return f;
+}
+
 const WEEKDAY_INDEX: Record<string, number> = {
   Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6,
 };
 
 export function zonedParts(tz: string, date: Date): ZonedParts {
-  const dtf = new Intl.DateTimeFormat("en-US", {
+  const fmt = dtf("en-US", {
     timeZone: tz,
     year: "numeric",
     month: "2-digit",
@@ -30,7 +45,7 @@ export function zonedParts(tz: string, date: Date): ZonedParts {
     weekday: "short",
   });
   const map: Record<string, string> = {};
-  for (const p of dtf.formatToParts(date)) map[p.type] = p.value;
+  for (const p of fmt.formatToParts(date)) map[p.type] = p.value;
   return {
     year: Number(map.year),
     month: Number(map.month),
@@ -73,7 +88,7 @@ export function formatGap(gap: number): string {
 
 export function formatClock(tz: string, date: Date, cycle: HourCycle = "h23"): string {
   if (cycle === "h12") {
-    return new Intl.DateTimeFormat("en-US", {
+    return dtf("en-US", {
       timeZone: tz,
       hour: "2-digit",
       minute: "2-digit",
@@ -81,7 +96,7 @@ export function formatClock(tz: string, date: Date, cycle: HourCycle = "h23"): s
       hourCycle: "h12",
     }).format(date);
   }
-  return new Intl.DateTimeFormat("en-GB", {
+  return dtf("en-GB", {
     timeZone: tz,
     hour: "2-digit",
     minute: "2-digit",
@@ -91,7 +106,7 @@ export function formatClock(tz: string, date: Date, cycle: HourCycle = "h23"): s
 }
 
 export function formatDateLine(tz: string, date: Date): string {
-  return new Intl.DateTimeFormat("en-GB", {
+  return dtf("en-GB", {
     timeZone: tz,
     weekday: "long",
     day: "numeric",
@@ -102,7 +117,7 @@ export function formatDateLine(tz: string, date: Date): string {
 
 export function formatShort(tz: string, date: Date, cycle: HourCycle = "h23"): string {
   if (cycle === "h12") {
-    return new Intl.DateTimeFormat("en-US", {
+    return dtf("en-US", {
       timeZone: tz,
       weekday: "short",
       day: "numeric",
@@ -112,7 +127,7 @@ export function formatShort(tz: string, date: Date, cycle: HourCycle = "h23"): s
       hourCycle: "h12",
     }).format(date);
   }
-  return new Intl.DateTimeFormat("en-GB", {
+  return dtf("en-GB", {
     timeZone: tz,
     weekday: "short",
     day: "numeric",

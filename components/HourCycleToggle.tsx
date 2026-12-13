@@ -31,7 +31,7 @@ export default function HourCycleToggle() {
             type="button"
             aria-pressed={active}
             onClick={() => dispatch(setHourCycle(o.value))}
-            className="font-mono-d px-3 py-1.5 text-xs font-bold tracking-widest cursor-pointer"
+            className="font-mono-d px-3.5 py-2 text-xs font-bold tracking-widest cursor-pointer select-none transition-colors duration-150 ease-out"
             style={{
               background: active ? "var(--accent)" : "var(--paper-card)",
               color: active ? "var(--paper-card)" : "var(--ink)",

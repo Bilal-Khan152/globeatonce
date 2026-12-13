@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, IBM_Plex_Mono, Archivo } from "next/font/google";
+import { AntdRegistry } from "@ant-design/nextjs-registry";
 import Providers from "./providers";
 import "./globals.css";
 
@@ -41,7 +42,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
       </head>
       <body>
-        <Providers>{children}</Providers>
+        {/* AntD styles extracted into the server HTML: without this the
+            fields render destroyed (collapsed bars, hanging chevron)
+            until client JS injects the CSS-in-JS styles after reload */}
+        <AntdRegistry>
+          <Providers>{children}</Providers>
+        </AntdRegistry>
       </body>
     </html>
   );

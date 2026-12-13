@@ -135,6 +135,25 @@ export default function Results() {
   });
   const extras = EXTRAS[place.countryCode];
 
+  // Stable option lists so the AntD selects do not rebuild 24 options
+  // on every per-second tick render.
+  const startHourOptions = useMemo(
+    () =>
+      Array.from({ length: 24 }, (_, h) => ({
+        value: h,
+        label: hourLabel(h, hourCycle),
+      })),
+    [hourCycle],
+  );
+  const endHourOptions = useMemo(
+    () =>
+      Array.from({ length: 24 }, (_, i) => i + 1).map((h) => ({
+        value: h,
+        label: hourLabel(h, hourCycle),
+      })),
+    [hourCycle],
+  );
+
   // Your place: the visitor's own side of the comparison. Manual/session
   // choice wins; default is derived from the browser zone. Unmapped
   // browser zone with no choice keeps the raw browser zone, as before.
@@ -245,7 +264,11 @@ export default function Results() {
 
   const status = statusNow(place.tz, now, weekend, workStart, workEnd);
   const gap = gapHours(place.tz, visitorTz, now);
-  const change = useMemo(() => nextClockChange(place.tz, now), [place.tz, now]);
+  // Rescan for a clock change once per day, not once per tick: `now`
+  // changes every second and the scan walks 370 days of offset checks.
+  const dayKey = Math.floor(now.getTime() / 86400000);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const change = useMemo(() => nextClockChange(place.tz, now), [place.tz, dayKey]);
   const changeGap = change
     ? (change.afterOffset - offsetMinutes(visitorTz, change.date)) / 60
     : null;
@@ -406,7 +429,9 @@ export default function Results() {
         </div>
       </section>
 
-      <div className="grid gap-5 mt-5 md:grid-cols-2 items-start">
+      {/* masonry packing: cards flow up their column so a short card
+          never leaves an empty hole beside a tall neighbour */}
+      <div className="mt-5 columns-1 gap-5 md:columns-2 [&>section]:mb-5 [&>section]:break-inside-avoid">
         {/* working week */}
         <section className="card p-5">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 01 — The working week</p>
@@ -421,10 +446,7 @@ export default function Results() {
               aria-label="Work starts"
               className="w-[104px]"
               value={workStart}
-              options={Array.from({ length: 24 }, (_, h) => ({
-                value: h,
-                label: hourLabel(h, hourCycle),
-              }))}
+              options={startHourOptions}
               onChange={(v) => setWorkStart(v)}
             />
             <span>to</span>
@@ -432,10 +454,7 @@ export default function Results() {
               aria-label="Work ends"
               className="w-[104px]"
               value={workEnd}
-              options={Array.from({ length: 24 }, (_, i) => i + 1).map((h) => ({
-                value: h,
-                label: hourLabel(h, hourCycle),
-              }))}
+              options={endHourOptions}
               onChange={(v) => setWorkEnd(v)}
             />
             <span className="text-sm opacity-70">(change them if they keep different hours)</span>
@@ -633,12 +652,27 @@ export default function Results() {
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 05 — Almanac entry</p>
           <h3 className="font-serif-d text-2xl font-black mt-1">{place.countryName}, in brief</h3>
           {extras ? (
-            <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-              <div><dt className="inline font-semibold">Capital: </dt><dd className="inline">{extras.capital}</dd></div>
-              <div><dt className="inline font-semibold">Currency: </dt><dd className="inline">{extras.currency}</dd></div>
-              <div><dt className="inline font-semibold">Languages: </dt><dd className="inline">{extras.languages}</dd></div>
-              <div><dt className="inline font-semibold">Calling code: </dt><dd className="inline">{extras.callingCode}</dd></div>
-              <div><dt className="inline font-semibold">Time zone: </dt><dd className="inline font-mono-d">{place.tz}</dd></div>
+            <dl className="mt-3 grid grid-cols-2 items-start gap-x-5 gap-y-3">
+              <div>
+                <dt className="kicker opacity-60">Capital</dt>
+                <dd className="mt-0.5 font-semibold leading-snug">{extras.capital}</dd>
+              </div>
+              <div>
+                <dt className="kicker opacity-60">Currency</dt>
+                <dd className="mt-0.5 font-semibold leading-snug">{extras.currency}</dd>
+              </div>
+              <div>
+                <dt className="kicker opacity-60">Languages</dt>
+                <dd className="mt-0.5 font-semibold leading-snug">{extras.languages}</dd>
+              </div>
+              <div>
+                <dt className="kicker opacity-60">Calling code</dt>
+                <dd className="mt-0.5 font-semibold leading-snug">{extras.callingCode}</dd>
+              </div>
+              <div className="col-span-2">
+                <dt className="kicker opacity-60">Time zone</dt>
+                <dd className="mt-0.5 font-mono-d font-semibold leading-snug">{place.tz}</dd>
+              </div>
             </dl>
           ) : (
             <p className="mt-3">No almanac entry for this country yet.</p>
@@ -719,8 +753,10 @@ export default function Results() {
           </Button>
         </section>
 
-        {/* future date */}
-        <section className="card p-5 md:col-span-2">
+      </div>
+
+      {/* future date — full width below the masonry, as before */}
+      <section className="card p-5">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 07 — A date ahead</p>
           <h3 className="font-serif-d text-2xl font-black mt-1">Check a future date</h3>
           <div className="grid gap-x-10 gap-y-3 mt-3 sm:grid-cols-[auto_1fr]">
@@ -778,10 +814,9 @@ export default function Results() {
             </div>
           )}
           </div>
-        </section>
-      </div>
+      </section>
 
-      <p className="mt-6 text-center text-sm opacity-70">
+      <p className="mt-5 text-center text-sm opacity-70">
         Coming later, once the data is right and not before: state-level holidays, alerts before a
         holiday or a clock change, and local events. No placeholders pretending to be real data.
       </p>

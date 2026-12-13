@@ -12,7 +12,7 @@ export default function Loader({ city, country }: { city: string; country: strin
         <span>09</span><span>:</span><span>41</span><span>PM</span>
       </div>
       <div className="loader-line" />
-      <p className="kicker" style={{ color: "var(--accent)" }}>
+      <p className="kicker loader-caption" style={{ color: "var(--accent)" }}>
         Reading the almanac for {city}, {country}…
       </p>
     </div>

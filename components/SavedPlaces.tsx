@@ -188,7 +188,7 @@ export default function SavedPlaces() {
           </p>
         </section>
       ) : (
-        <div className="grid gap-5 mt-5 md:grid-cols-2 items-start">
+        <div className="mt-5 columns-1 gap-5 md:columns-2 [&>section]:mb-5 [&>section]:break-inside-avoid">
           {saved.map((p) => {
             const weekend = findCountry(p.countryCode)?.weekend ?? [0, 6];
             const status = statusNow(p.tz, now, weekend, p.workStart, p.workEnd);
@@ -261,7 +261,7 @@ export default function SavedPlaces() {
       )}
 
       {/* group call time */}
-      <section className="card mt-5 p-5 sm:p-6">
+      <section className={`card p-5 sm:p-6 ${saved.length === 0 ? "mt-5" : ""}`}>
         <p className="kicker" style={{ color: "var(--accent)" }}>
           Meeting ground — up to four places
         </p>
