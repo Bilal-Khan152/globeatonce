@@ -40,6 +40,75 @@ function todayStrIn(tz: string, now: Date): string {
   return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
 }
 
+/** One person's hours for today's group call. */
+interface HoursState {
+  start: number;
+  end: number;
+  off: boolean;
+  /** Set by hand — counts even on a weekend/holiday. */
+  edited: boolean;
+  offReason: "weekend" | "holiday" | null;
+}
+
+function HoursRow({
+  name,
+  hours,
+  startOptions,
+  endOptions,
+  onChange,
+  onRemove,
+}: {
+  name: string;
+  hours: HoursState;
+  startOptions: { value: number; label: string }[];
+  endOptions: { value: number; label: string }[];
+  onChange: (patch: Partial<HoursState>) => void;
+  onRemove?: () => void;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
+      <span className="min-w-[150px] flex-1">{name}</span>
+      <Select
+        aria-label={`${name} work starts`}
+        className="w-[104px]"
+        value={hours.start}
+        options={startOptions}
+        disabled={hours.off}
+        onChange={(v) => onChange({ start: v, off: false })}
+      />
+      <span>to</span>
+      <Select
+        aria-label={`${name} work ends`}
+        className="w-[104px]"
+        value={hours.end}
+        options={endOptions}
+        disabled={hours.off}
+        onChange={(v) => onChange({ end: v, off: false })}
+      />
+      <label className="flex items-center gap-2 cursor-pointer">
+        <input
+          autoComplete="off"
+          type="checkbox"
+          checked={hours.off}
+          onChange={(e) => onChange({ off: e.target.checked })}
+          className="h-4 w-4"
+        />
+        <span className="kicker">
+          Off today
+          {hours.off && !hours.edited && hours.offReason
+            ? ` — ${hours.offReason}`
+            : ""}
+        </span>
+      </label>
+      {onRemove && (
+        <Button size="small" onClick={onRemove}>
+          Remove
+        </Button>
+      )}
+    </li>
+  );
+}
+
 export default function SavedPlaces() {
   const dispatch = useDispatch<AppDispatch>();
   const hourCycle = useSelector((s: RootState) => s.prefs.hourCycle);
@@ -55,6 +124,9 @@ export default function SavedPlaces() {
   const [adhoc, setAdhoc] = useState<SavedPlace[]>([]);
   const [adhocCountry, setAdhocCountry] = useState("");
   const [adhocCity, setAdhocCity] = useState("");
+  // Hand-set group-call hours, keyed by place id (visitor: "__you|<tz>").
+  // No entry = defaults: place's hours, Off on its weekend/holiday today.
+  const [hoursEdit, setHoursEdit] = useState<Record<string, HoursState>>({});
 
   // Your place anchors the group day and every gap on this screen.
   const yourPlace = useSelector((s: RootState) => s.yourPlace);
@@ -74,9 +146,13 @@ export default function SavedPlaces() {
 
   useEffect(() => {
     let alive = true;
-    const codes = [...new Set(saved.map((p) => p.countryCode))].filter(
-      (code) => !holidayByCountry[code],
-    );
+    const codes = [
+      ...new Set([
+        ...saved.map((p) => p.countryCode),
+        ...adhoc.map((p) => p.countryCode),
+        ...(visitorCountry ? [visitorCountry.code] : []),
+      ]),
+    ].filter((code) => !holidayByCountry[code]);
     if (codes.length === 0) return;
     (async () => {
       const entries = await Promise.all(
@@ -93,7 +169,7 @@ export default function SavedPlaces() {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saved]);
+  }, [saved, adhoc, visitorCountry?.code]);
 
   const openPlace = (p: SavedPlace) => {
     dispatch(
@@ -114,6 +190,10 @@ export default function SavedPlaces() {
     setSaved(next);
     persistSaved(next);
     setGroupIds((ids) => ids.filter((x) => x !== id));
+    setHoursEdit((prev) => {
+      const { [id]: _gone, ...rest } = prev;
+      return rest;
+    });
   };
 
   const groupPlaces: SavedPlace[] = [
@@ -151,24 +231,124 @@ export default function SavedPlaces() {
     setAdhocCity("");
   };
 
+  // Default hours for today: the place's own hours, but Off when today is
+  // its weekend or a public holiday there. A hand edit wins over both.
+  const resolveHours = (
+    key: string,
+    tz: string,
+    weekend: number[],
+    defStart: number,
+    defEnd: number,
+    countryCode?: string,
+  ): HoursState => {
+    const edit = hoursEdit[key];
+    if (edit) return edit;
+    const isWeekend = weekend.includes(zonedParts(tz, now).weekday);
+    const holidayToday = countryCode
+      ? holidayByCountry[countryCode]?.holidays.some(
+          (h) => h.date === todayStrIn(tz, now),
+        )
+      : false;
+    return {
+      start: defStart,
+      end: defEnd,
+      off: isWeekend || !!holidayToday,
+      edited: false,
+      offReason: holidayToday ? "holiday" : isWeekend ? "weekend" : null,
+    };
+  };
+
+  const startHourOptions = useMemo(
+    () =>
+      Array.from({ length: 24 }, (_, h) => ({
+        value: h,
+        label: hourLabel(h, hourCycle),
+      })),
+    [hourCycle],
+  );
+  const endHourOptions = useMemo(
+    () =>
+      Array.from({ length: 24 }, (_, i) => i + 1).map((h) => ({
+        value: h,
+        label: hourLabel(h, hourCycle),
+      })),
+    [hourCycle],
+  );
+
+  const visitorKey = `__you|${visitorTz}`;
+  const visitorHours = resolveHours(
+    visitorKey,
+    visitorTz,
+    visitorCountry?.weekend ?? [0, 6],
+    visitorCountry?.workStart ?? 9,
+    visitorCountry?.workEnd ?? 17,
+    visitorCountry?.code,
+  );
+  const placeHours = groupPlaces.map((p) =>
+    resolveHours(
+      p.id,
+      p.tz,
+      findCountry(p.countryCode)?.weekend ?? [0, 6],
+      p.workStart,
+      p.workEnd,
+      p.countryCode,
+    ),
+  );
+
+  const applyHours = (
+    key: string,
+    current: HoursState,
+    patch: Partial<HoursState>,
+    place?: SavedPlace,
+  ) => {
+    const next: HoursState = { ...current, ...patch, edited: true };
+    setHoursEdit((prev) => ({ ...prev, [key]: next }));
+    if (!place) return;
+    // Saved place: persist real hours back (Off is today-only, never saved).
+    if (saved.some((p) => p.id === place.id)) {
+      if (patch.start !== undefined || patch.end !== undefined) {
+        const list = saved.map((p) =>
+          p.id === place.id
+            ? { ...p, workStart: next.start, workEnd: next.end }
+            : p,
+        );
+        setSaved(list);
+        persistSaved(list);
+      }
+    } else {
+      // Ad-hoc place: session only.
+      setAdhoc((list) =>
+        list.map((p) =>
+          p.id === place.id
+            ? { ...p, workStart: next.start, workEnd: next.end }
+            : p,
+        ),
+      );
+    }
+  };
+
   const visitor: OverlapPerson = {
     name: yourPlace.place ? `You — ${yourPlace.place.cityName}` : "You",
     tz: visitorTz,
     weekend: visitorCountry?.weekend ?? [0, 6],
-    workStart: visitorCountry?.workStart ?? 9,
-    workEnd: visitorCountry?.workEnd ?? 17,
+    workStart: visitorHours.start,
+    workEnd: visitorHours.end,
+    off: visitorHours.off,
+    ignoreWeekend: visitorHours.edited,
   };
-  const people: OverlapPerson[] = groupPlaces.map((p) => ({
+  const people: OverlapPerson[] = groupPlaces.map((p, i) => ({
     name: p.label ? `${p.label} — ${p.cityName}` : p.cityName,
     tz: p.tz,
     weekend: findCountry(p.countryCode)?.weekend ?? [0, 6],
-    workStart: p.workStart,
-    workEnd: p.workEnd,
+    workStart: placeHours[i].start,
+    workEnd: placeHours[i].end,
+    off: placeHours[i].off,
+    ignoreWeekend: placeHours[i].edited,
   }));
   const strip = useMemo(
     () => multiOverlapStrip(visitor, people, now),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visitorTz, yourPlace.place?.countryCode, JSON.stringify(people), now.getDate()],
+    [JSON.stringify(visitor), JSON.stringify(people), now.getDate()],
   );
   const ranges = overlapRangesUtc(strip);
 
@@ -322,28 +502,44 @@ export default function SavedPlaces() {
           {groupFull && <span className="text-sm opacity-70">Four places picked.</span>}
         </div>
 
-        {adhoc.length > 0 && (
-          <ul className="mt-3 space-y-1">
-            {adhoc.map((p) => (
-              <li key={p.id} className="flex items-center gap-3">
-                <span>
-                  {p.cityName}, {p.countryName}
-                </span>
-                <Button
-                  size="small"
-                  onClick={() => setAdhoc((list) => list.filter((x) => x.id !== p.id))}
-                >
-                  Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-
         {groupPlaces.length === 0 ? (
           <p className="mt-4">Tick saved places above, or add places here.</p>
         ) : (
           <>
+            <ul className="mt-3 [&>li]:border-b [&>li]:border-dashed [&>li]:[border-color:var(--rule)] [&>li:last-child]:border-b-0">
+              <HoursRow
+                name={visitor.name}
+                hours={visitorHours}
+                startOptions={startHourOptions}
+                endOptions={endHourOptions}
+                onChange={(patch) => applyHours(visitorKey, visitorHours, patch)}
+              />
+              {groupPlaces.map((p, i) => (
+                <HoursRow
+                  key={p.id}
+                  name={
+                    p.label
+                      ? `${p.label} — ${p.cityName}, ${p.countryName}`
+                      : `${p.cityName}, ${p.countryName}`
+                  }
+                  hours={placeHours[i]}
+                  startOptions={startHourOptions}
+                  endOptions={endHourOptions}
+                  onChange={(patch) => applyHours(p.id, placeHours[i], patch, p)}
+                  onRemove={() => {
+                    if (saved.some((x) => x.id === p.id)) {
+                      toggleGroup(p.id);
+                    } else {
+                      setAdhoc((list) => list.filter((x) => x.id !== p.id));
+                      setHoursEdit((prev) => {
+                        const { [p.id]: _gone, ...rest } = prev;
+                        return rest;
+                      });
+                    }
+                  }}
+                />
+              ))}
+            </ul>
             <p className="mt-4 text-sm">
               Today, your day half hour by half hour. Filled blocks: working
               hours for you and{" "}

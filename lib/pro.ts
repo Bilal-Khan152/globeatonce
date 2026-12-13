@@ -428,6 +428,10 @@ export interface OverlapPerson {
   weekend: number[];
   workStart: number;
   workEnd: number;
+  /** Off today (weekend/holiday default, or set by hand) — never counts. */
+  off?: boolean;
+  /** Hours were set by hand for today — count them even on a weekend. */
+  ignoreWeekend?: boolean;
 }
 
 export interface MultiSlot {
@@ -454,9 +458,10 @@ export function multiOverlapStrip(
     const minute = (i % 2) * 30;
     const utc = zonedTimeToUtc(visitor.tz, vp.year, vp.month, vp.day, hour, minute);
     const ok = everyone.map((person) => {
+      if (person.off) return false;
       const p = zonedParts(person.tz, utc);
       return (
-        !person.weekend.includes(p.weekday) &&
+        (person.ignoreWeekend || !person.weekend.includes(p.weekday)) &&
         p.hour >= person.workStart &&
         p.hour < person.workEnd
       );
