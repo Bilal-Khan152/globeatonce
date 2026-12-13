@@ -337,6 +337,23 @@ input[type="checkbox"] {
   border-color: var(--accent) !important;
   box-shadow: 3px 3px 0 var(--accent);
 }
+/* group-call Add button: accent-filled when a place is ready to add,
+   clearly outlined (not pale/invisible) while it is not */
+.group-add-btn.ant-btn {
+  background: var(--accent) !important;
+  color: var(--paper-card) !important;
+  border: 1.5px solid var(--ink) !important;
+  border-radius: 2px !important;
+  box-shadow: 3px 3px 0 var(--shadow);
+  font-weight: 700;
+}
+.group-add-btn.ant-btn:disabled {
+  background: var(--paper-card) !important;
+  color: var(--ink) !important;
+  border: 1.5px dashed var(--box-border) !important;
+  box-shadow: none;
+  opacity: 0.75;
+}
 .calendar-menu.ant-dropdown-menu {
   background: var(--paper-card);
   border: 1.5px solid var(--ink);

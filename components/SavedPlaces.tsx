@@ -8,6 +8,7 @@ import {
   HolidayResult,
   OverlapPerson,
   SavedPlace,
+  explainOverlap,
   fetchHolidays,
   loadSaved,
   multiOverlapStrip,
@@ -51,8 +52,24 @@ interface HoursState {
   offReason: "weekend" | "holiday" | null;
 }
 
+/** Visitor-day minutes as a clock label, e.g. 19:00 -> "7 PM" / "19:00". */
+function formatMin(min: number, hourCycle: "h12" | "h23"): string {
+  const h = Math.floor(min / 60) % 24;
+  const m = min % 60;
+  if (hourCycle === "h12") {
+    const suffix = h < 12 ? "AM" : "PM";
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return m === 0 ? `${h12} ${suffix}` : `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
+  }
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
 function HoursRow({
   name,
+  tz,
+  now,
+  hourCycle,
+  weekend,
   hours,
   startOptions,
   endOptions,
@@ -60,15 +77,37 @@ function HoursRow({
   onRemove,
 }: {
   name: string;
+  tz: string;
+  now: Date;
+  hourCycle: "h12" | "h23";
+  weekend: number[];
   hours: HoursState;
   startOptions: { value: number; label: string }[];
   endOptions: { value: number; label: string }[];
   onChange: (patch: Partial<HoursState>) => void;
   onRemove?: () => void;
 }) {
+  const status = statusNow(tz, now, weekend, hours.start, hours.end);
+  const statusText =
+    hours.off && hours.offReason === "holiday" && !hours.edited
+      ? "Holiday today"
+      : status;
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
-      <span className="min-w-[150px] flex-1">{name}</span>
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+      <span className="w-[190px] shrink-0">
+        <span className="block font-semibold leading-tight">{name}</span>
+        <span className="block font-mono-d text-xs mt-0.5">
+          {formatClock(tz, now, hourCycle)}{" "}
+          <span
+            className="font-sans font-semibold"
+            style={{
+              color: statusText === "Working" ? "var(--ok)" : "var(--accent)",
+            }}
+          >
+            · {statusText}
+          </span>
+        </span>
+      </span>
       <Select
         aria-label={`${name} work starts`}
         className="w-[104px]"
@@ -92,9 +131,12 @@ function HoursRow({
           type="checkbox"
           checked={hours.off}
           onChange={(e) => onChange({ off: e.target.checked })}
-          className="h-4 w-4"
+          className="h-5 w-5"
         />
-        <span className="kicker">
+        <span
+          className="text-sm font-semibold"
+          style={hours.off ? { color: "var(--accent)" } : undefined}
+        >
           Off today
           {hours.off && !hours.edited && hours.offReason
             ? ` — ${hours.offReason}`
@@ -369,6 +411,75 @@ export default function SavedPlaces() {
   );
   const ranges = overlapRangesUtc(strip);
 
+  // No filled slot must never be a dead end: name who is off and why, or
+  // whose hours miss whose in visitor time, plus the way out.
+  const noOverlapLines: string[] = [];
+  if (groupPlaces.length > 0 && ranges.length === 0) {
+    const everyone = [
+      { name: "You", hours: visitorHours, person: visitor },
+      ...groupPlaces.map((p, i) => ({
+        name: p.cityName,
+        hours: placeHours[i],
+        person: people[i],
+      })),
+    ];
+    const offOnes = everyone.filter((e) => e.hours.off);
+    for (const e of offOnes) {
+      const isYou = e.name === "You";
+      const why =
+        !e.hours.edited && e.hours.offReason
+          ? ` (${e.hours.offReason})`
+          : "";
+      noOverlapLines.push(
+        `No overlap — ${e.name} ${isYou ? "are" : "is"} off today${why}. ` +
+          `Untick “Off today” to include ${isYou ? "yourself" : "them"}.`,
+      );
+    }
+    // What if the off ones were included at their shown hours?
+    const hypothetical = offOnes.length
+      ? multiOverlapStrip(
+          { ...visitor, off: false, ignoreWeekend: true },
+          people.map((p) => ({ ...p, off: false, ignoreWeekend: true })),
+          now,
+        )
+      : strip;
+    const hypotheticalRanges = overlapRangesUtc(hypothetical);
+    if (offOnes.length && hypotheticalRanges.length > 0) {
+      const r = hypotheticalRanges[0];
+      const startParts = zonedParts(visitorTz, r.start);
+      const startMin = startParts.hour * 60 + startParts.minute;
+      const endMin = startMin + (r.end.getTime() - r.start.getTime()) / 60000;
+      noOverlapLines.push(
+        `Included, the overlap would be ${formatMin(startMin, hourCycle)}–${formatMin(endMin, hourCycle)} your time.`,
+      );
+    } else {
+      const { windows, closest } = explainOverlap(
+        hypothetical,
+        everyone.map((e) => e.name),
+      );
+      const windowText = windows
+        .map((w) =>
+          w.ranges.length
+            ? `${w.name} ${w.ranges
+                .map(
+                  (r) =>
+                    `${formatMin(r.startMin, hourCycle)}–${formatMin(r.endMin, hourCycle)}`,
+                )
+                .join(", ")}`
+            : `${w.name} not working today`,
+        )
+        .join(" · ");
+      noOverlapLines.push(
+        `${offOnes.length ? "Even included, hours miss. " : "Hours miss. "}In your time: ${windowText}.`,
+      );
+      if (closest && closest.missing.length > 0) {
+        noOverlapLines.push(
+          `Closest is ${formatMin(closest.startMin, hourCycle)} your time — only ${closest.missing.join(", ")} ${closest.missing.length === 1 ? "is" : "are"} out. Change their hours above to bend.`,
+        );
+      }
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -486,8 +597,8 @@ export default function SavedPlaces() {
         </p>
         <h3 className="font-serif-d text-3xl font-black mt-1">Group call time</h3>
 
-        <div className="flex flex-wrap items-center gap-2 mt-3">
-          <span className="kicker">Add a place</span>
+        <div className="flex flex-wrap items-center gap-3 mt-3">
+          <span className="kicker w-[190px] shrink-0">Add a place</span>
           <Select
             showSearch
             placeholder="Country"
@@ -515,10 +626,20 @@ export default function SavedPlaces() {
             onChange={setAdhocCity}
             style={{ width: 180 }}
           />
-          <Button onClick={addAdhoc} disabled={!adhocCity || groupFull}>
+          <Button
+            className="group-add-btn"
+            onClick={addAdhoc}
+            disabled={!adhocCity || groupFull}
+          >
             Add
           </Button>
-          {groupFull && <span className="text-sm opacity-70">Four places picked.</span>}
+          {groupFull ? (
+            <span className="text-sm opacity-70">Four places picked.</span>
+          ) : (
+            !adhocCity && (
+              <span className="text-sm opacity-70">Pick a country and city.</span>
+            )
+          )}
         </div>
 
         {groupPlaces.length === 0 ? (
@@ -528,6 +649,10 @@ export default function SavedPlaces() {
             <ul className="mt-3 [&>li]:border-b [&>li]:border-dashed [&>li]:[border-color:var(--rule)] [&>li:last-child]:border-b-0">
               <HoursRow
                 name={visitor.name}
+                tz={visitorTz}
+                now={now}
+                hourCycle={hourCycle}
+                weekend={visitorCountry?.weekend ?? [0, 6]}
                 hours={visitorHours}
                 startOptions={startHourOptions}
                 endOptions={endHourOptions}
@@ -541,6 +666,10 @@ export default function SavedPlaces() {
                       ? `${p.label} — ${p.cityName}, ${p.countryName}`
                       : `${p.cityName}, ${p.countryName}`
                   }
+                  tz={p.tz}
+                  now={now}
+                  hourCycle={hourCycle}
+                  weekend={findCountry(p.countryCode)?.weekend ?? [0, 6]}
                   hours={placeHours[i]}
                   startOptions={startHourOptions}
                   endOptions={endHourOptions}
@@ -564,28 +693,47 @@ export default function SavedPlaces() {
               hours for you and{" "}
               {people.map((person) => person.name).join(", ")} at once.
             </p>
-            <div className="flex flex-wrap gap-[2px] mt-3">
-              {strip.map((s, i) => (
+            <div className="card-dashed mt-3 p-3">
+              <div
+                className="grid gap-[2px]"
+                style={{ gridTemplateColumns: "repeat(48, minmax(0, 1fr))" }}
+              >
+                {strip.map((s, i) => (
+                  <div
+                    key={i}
+                    title={`${formatShort(visitorTz, s.startUtc, hourCycle)} your time`}
+                    style={{
+                      height: 26,
+                      background: s.all ? "var(--accent)" : "transparent",
+                      border: "1px solid var(--box-border)",
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="flex justify-between font-mono-d text-xs mt-1 opacity-70">
+                <span>{hourLabel(0, hourCycle)}</span>
+                <span>{hourLabel(6, hourCycle)}</span>
+                <span>{hourLabel(12, hourCycle)}</span>
+                <span>{hourLabel(18, hourCycle)}</span>
+                <span>{hourLabel(24, hourCycle)}</span>
+              </div>
+              {ranges.length === 0 && (
                 <div
-                  key={i}
-                  title={`${formatShort(visitorTz, s.startUtc, hourCycle)} your time`}
+                  className="mt-3 px-3 py-2 text-sm"
                   style={{
-                    width: 14,
-                    height: 26,
-                    background: s.all ? "var(--accent)" : "transparent",
-                    border: "1px solid var(--box-border)",
+                    background: "var(--accent-soft)",
+                    border: "1.5px solid var(--accent)",
                   }}
-                />
-              ))}
+                >
+                  {noOverlapLines.map((line) => (
+                    <p key={line} className="leading-snug">
+                      {line}
+                    </p>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="flex justify-between font-mono-d text-xs mt-1 opacity-70">
-              <span>{hourLabel(0, hourCycle)}</span>
-              <span>{hourLabel(6, hourCycle)}</span>
-              <span>{hourLabel(12, hourCycle)}</span>
-              <span>{hourLabel(18, hourCycle)}</span>
-              <span>{hourLabel(24, hourCycle)}</span>
-            </div>
-            {ranges.length > 0 ? (
+            {ranges.length > 0 && (
               <ul className="mt-4 space-y-2">
                 {ranges.map((r) => (
                   <li key={r.start.toISOString()} className="font-mono-d text-sm">
@@ -600,11 +748,6 @@ export default function SavedPlaces() {
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="mt-4">
-                No overlap today — working hours never line up for everyone.
-                Someone has to bend a little.
-              </p>
             )}
           </>
         )}

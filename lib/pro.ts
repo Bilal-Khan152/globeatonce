@@ -549,6 +549,86 @@ export function overlapRangesUtc(
   return ranges;
 }
 
+export interface PersonWindow {
+  name: string;
+  /** Work windows in visitor-day minutes; endMin may pass 1440 when the
+   *  window wraps past the visitor's midnight. Empty = not working today. */
+  ranges: { startMin: number; endMin: number }[];
+}
+
+export interface OverlapExplanation {
+  windows: PersonWindow[];
+  /** Half hour where the most people are working, and who is missing. */
+  closest: { startMin: number; missing: string[] } | null;
+}
+
+/**
+ * Why a strip has no filled slot, in visitor-day minutes: each person's
+ * work window in visitor time, plus the closest half hour and who is out
+ * there — so the UI can name the blocker instead of a dead end.
+ */
+export function explainOverlap(
+  strip: MultiSlot[],
+  names: string[],
+): OverlapExplanation {
+  const windows: PersonWindow[] = names.map((name, person) => {
+    const ranges: { startMin: number; endMin: number }[] = [];
+    let start: number | null = null;
+    for (let i = 0; i <= strip.length; i++) {
+      const on = i < strip.length && strip[i].ok[person];
+      if (on && start === null) start = i;
+      if (!on && start !== null) {
+        ranges.push({ startMin: start * 30, endMin: i * 30 });
+        start = null;
+      }
+    }
+    // A window wrapping the visitor's midnight shows as two ranges;
+    // join them so it reads as one (e.g. 7 PM–3 AM, not two pieces).
+    if (
+      ranges.length > 1 &&
+      ranges[0].startMin === 0 &&
+      ranges[ranges.length - 1].endMin === 1440
+    ) {
+      const first = ranges.shift()!;
+      const last = ranges.pop()!;
+      ranges.push({ startMin: last.startMin, endMin: 1440 + first.endMin });
+    }
+    return { name, ranges };
+  });
+
+  // Closest half hour: most people working, visitor working if possible,
+  // then the smallest total bend (slot distance to each person's window).
+  const distance = (person: number, slot: number): number => {
+    let best = strip.length;
+    strip.forEach((s, i) => {
+      if (!s.ok[person]) return;
+      const d = Math.abs(i - slot);
+      best = Math.min(best, d, strip.length - d);
+    });
+    return best;
+  };
+  let closest: OverlapExplanation["closest"] = null;
+  let bestKey: number[] | null = null;
+  strip.forEach((slot, i) => {
+    const count = slot.ok.filter(Boolean).length;
+    const bend = names.reduce((sum, _, person) => sum + distance(person, i), 0);
+    const key = [count, slot.ok[0] ? 1 : 0, -bend];
+    if (
+      !bestKey ||
+      key[0] > bestKey[0] ||
+      (key[0] === bestKey[0] &&
+        (key[1] > bestKey[1] || (key[1] === bestKey[1] && key[2] > bestKey[2])))
+    ) {
+      bestKey = key;
+      closest = {
+        startMin: i * 30,
+        missing: names.filter((_, person) => !slot.ok[person]),
+      };
+    }
+  });
+  return { windows, closest };
+}
+
 // ------------------------------------------------------------------ ics ---
 
 function icsEscape(text: string): string {
