@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { Button, DatePicker, InputNumber } from "antd";
+import { Button, DatePicker, InputNumber, Select } from "antd";
 import dayjs from "dayjs";
 import { useDispatch, useSelector } from "react-redux";
 import { DAY_NAMES, findCountry } from "@/lib/data";
@@ -385,9 +385,27 @@ export default function Results() {
           </p>
           <div className="flex items-center gap-2 mt-3 flex-wrap">
             <span>Typical hours:</span>
-            <InputNumber min={0} max={23} value={workStart} onChange={(v) => setWorkStart(v ?? 9)} />
+            <Select
+              aria-label="Work starts"
+              className="w-[104px]"
+              value={workStart}
+              options={Array.from({ length: 24 }, (_, h) => ({
+                value: h,
+                label: hourLabel(h, hourCycle),
+              }))}
+              onChange={(v) => setWorkStart(v)}
+            />
             <span>to</span>
-            <InputNumber min={1} max={24} value={workEnd} onChange={(v) => setWorkEnd(v ?? 17)} />
+            <Select
+              aria-label="Work ends"
+              className="w-[104px]"
+              value={workEnd}
+              options={Array.from({ length: 24 }, (_, i) => i + 1).map((h) => ({
+                value: h,
+                label: hourLabel(h, hourCycle),
+              }))}
+              onChange={(v) => setWorkEnd(v)}
+            />
             <span className="text-sm opacity-70">(change them if they keep different hours)</span>
           </div>
           <div className="flex gap-1 mt-4" aria-hidden>
