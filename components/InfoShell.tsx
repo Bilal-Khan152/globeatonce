@@ -17,7 +17,7 @@ export default function InfoShell({
           className="flex flex-wrap items-center justify-between gap-3 border-b-2 pb-3"
           style={{ borderColor: "var(--ink)" }}
         >
-          <Link href="/" className="flex items-center gap-3" aria-label="Globe At Once, back to start">
+          <Link href="/" className="flex cursor-pointer items-center gap-3" aria-label="Globe At Once home">
             <span
               className="logo-globe-wrap relative block h-11 w-11 shrink-0 overflow-hidden rounded-full"
               style={{ boxShadow: "0 0 0 1px var(--rule)" }}
@@ -35,18 +35,6 @@ export default function InfoShell({
           </Link>
           <nav aria-label="Site" className="flex items-center gap-2 sm:gap-3">
             <span className="kicker hidden xl:block">Vol. 1 · The World Atlas</span>
-            <Link
-              href="/"
-              className="font-mono-d whitespace-nowrap border px-3 py-1.5 text-xs font-bold uppercase tracking-wider"
-              style={{
-                borderColor: "var(--ink)",
-                background: "var(--paper-card)",
-                color: "var(--accent)",
-                boxShadow: "2px 2px 0 var(--shadow)",
-              }}
-            >
-              About
-            </Link>
           </nav>
         </header>
 
@@ -76,7 +64,7 @@ export default function InfoShell({
             <span className="kicker">Globe At Once</span>
             <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <Link href="/" className="kicker underline">
-                About
+                Home
               </Link>
               <Link href="/privacy" className="kicker underline">
                 Privacy
