@@ -11,10 +11,10 @@ Live site: https://globeatonce.vercel.app
 
 ## Why it exists
 
-I work with people in other countries, and I kept making the same small
-mistakes. Messaging someone at what turned out to be 3 in the morning
-for them. Booking a call on their public holiday. A weekly call that
-suddenly moved an hour because their clock changed and mine did not.
+Working with people in other countries, the same small mistakes are
+easy to make. Messaging someone at what turns out to be 3 in the
+morning for them. Booking a call on their public holiday. A weekly
+call that suddenly moves an hour because their clock changed.
 
 The answers existed, but they were scattered across old pages, one fact
 at a time. Globe At Once puts them together: is now a good time to

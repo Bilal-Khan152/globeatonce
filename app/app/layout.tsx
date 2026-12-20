@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { SITE_URL } from "@/lib/seo-pairs";
+import { OG_IMAGE, OG_IMAGE_META, SITE_URL } from "@/lib/seo-pairs";
 
 export const metadata: Metadata = {
   title: "Check a place | Globe At Once",
@@ -14,6 +14,14 @@ export const metadata: Metadata = {
     url: `${SITE_URL}/app`,
     type: "website",
     siteName: "Globe At Once",
+    images: [OG_IMAGE_META],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Check a place | Globe At Once",
+    description:
+      "Pick a country and city. See their time, date, holidays and money in one glance.",
+    images: [OG_IMAGE],
   },
 };
 
