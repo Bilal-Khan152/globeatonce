@@ -10,6 +10,7 @@ import Results from "@/components/Results";
 import SavedPlaces from "@/components/SavedPlaces";
 import ThemeToggle from "@/components/ThemeToggle";
 import YourPlaceLine from "@/components/YourPlaceLine";
+import { ENTRY_PAIR_LINKS } from "@/lib/seo-pairs";
 import {
   SAVED_EVENT,
   loadSaved,
@@ -137,6 +138,22 @@ export default function Home() {
             </p>
             <YourPlaceLine />
             <EntryForm />
+            <nav aria-label="Popular time differences" className="mx-auto mt-8 max-w-2xl text-center">
+              <p className="kicker" style={{ color: "var(--accent)" }}>Popular time differences</p>
+              <ul className="mt-3 flex flex-wrap justify-center gap-2">
+                {ENTRY_PAIR_LINKS.map((r) => (
+                  <li key={r.slug}>
+                    <a
+                      href={`/${r.slug}`}
+                      className="inline-block border px-3 py-1.5 text-sm font-semibold"
+                      style={{ borderColor: "var(--ink)", background: "var(--paper-card)", boxShadow: "2px 2px 0 var(--shadow)" }}
+                    >
+                      {r.from.city.name} to {r.to.city.name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
           </>
         )}
         {place.phase === "loading" && (

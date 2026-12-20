@@ -2,7 +2,7 @@
 //
 // One readable URL per directed city pair, server-rendered so Google can
 // read the answer in the HTML. The ?c=&city= share links stay as they are;
-// these pages are the public, indexable door into the same tool.
+// these pages are the public, indexable door into the same app.
 //
 // SITE_URL is the single place the public origin lives. The domain is not
 // bought yet — set NEXT_PUBLIC_SITE_URL at deploy time if it changes.
@@ -166,3 +166,36 @@ export function relatedPairs(pair: CityPair, limit = 8): CityPair[] {
 }
 
 export { ALL as ALL_PAIR_CITIES };
+
+/** Find the PairCity for an app place (country code + city name). */
+export function pairCityFor(countryCode: string, cityName: string): PairCity | null {
+  return ALL.find((e) => e.country.code === countryCode && e.city.name === cityName) ?? null;
+}
+
+const HUB_SLUGS = ["london", "new-york", "dubai", "singapore", "toronto", "sydney", "berlin", "tokyo"];
+
+/** Related pair links to show inside the app for a checked place:
+ *  popular pairs from that city first, topped up with hub cities so
+ *  every place gets suggestions. */
+export function relatedPairLinksFor(countryCode: string, cityName: string, limit = 8): CityPair[] {
+  const me = pairCityFor(countryCode, cityName);
+  if (!me) return [];
+  const out: CityPair[] = [];
+  const seen = new Set<string>();
+  const push = (pair: CityPair | null) => {
+    if (pair && !seen.has(pair.slug) && out.length < limit) { seen.add(pair.slug); out.push(pair); }
+  };
+  for (const slug of POPULAR_PAIR_SLUGS) {
+    if (slug.startsWith(`${me.slug}-to-`)) push(resolvePairSlug(slug));
+  }
+  for (const hub of HUB_SLUGS) {
+    if (hub !== me.slug) push(resolvePairSlug(`${me.slug}-to-${hub}`));
+  }
+  return out;
+}
+
+/** Popular pair links for the entry screen. */
+export const ENTRY_PAIR_LINKS: CityPair[] = [
+  "lahore-to-london", "lahore-to-new-york", "karachi-to-dubai", "delhi-to-london",
+  "london-to-new-york", "dubai-to-london", "singapore-to-london", "sydney-to-london",
+].map((slug) => resolvePairSlug(slug)).filter((p): p is CityPair => p !== null);

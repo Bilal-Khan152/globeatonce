@@ -57,6 +57,7 @@ import {
   savedId,
 } from "@/lib/pro";
 import { TZ_TO_COUNTRY } from "@/lib/tz-country";
+import { relatedPairLinksFor } from "@/lib/seo-pairs";
 
 /** Rates: big ones get 2 decimals, small ones keep enough significant
  *  decimals that a tiny rate never rounds to 0. */
@@ -801,8 +802,11 @@ export default function Results() {
             </ul>
           ) : (
             <p className="mt-3">
-              No overlap between {hourLabel(workStart, hourCycle)}–{hourLabel(workEnd, hourCycle)} there and {hourLabel(visitorWorkStart, hourCycle)}–{hourLabel(visitorWorkEnd, hourCycle)} your time today —
-              someone has to bend a little.
+              {todayHoliday
+                ? `Public holiday in ${place.cityName} today (${todayHoliday.name}) — no working overlap.`
+                : status === "Weekend"
+                  ? `Weekend in ${place.cityName} today — no working overlap.`
+                  : `No overlap between ${hourLabel(workStart, hourCycle)}–${hourLabel(workEnd, hourCycle)} there and ${hourLabel(visitorWorkStart, hourCycle)}–${hourLabel(visitorWorkEnd, hourCycle)} your time today — someone has to bend a little.`}
             </p>
           )}
         </section>
@@ -972,6 +976,23 @@ export default function Results() {
         </section>
 
       </div>
+
+      <nav aria-label="Related time differences" className="mt-6">
+        <p className="kicker" style={{ color: "var(--accent)" }}>Related time differences</p>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {relatedPairLinksFor(place.countryCode, place.cityName).map((r) => (
+            <li key={r.slug}>
+              <a
+                href={`/${r.slug}`}
+                className="inline-block border px-3 py-1.5 text-sm font-semibold"
+                style={{ borderColor: "var(--ink)", background: "var(--paper-card)", boxShadow: "2px 2px 0 var(--shadow)" }}
+              >
+                {r.from.city.name} to {r.to.city.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <p className="mt-4 text-center text-xs opacity-70">
         Coming later, once the data is right and not before: state-level holidays, alerts before a
