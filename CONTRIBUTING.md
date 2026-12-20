@@ -38,29 +38,52 @@ npm run build
 3. If you found a new problem, open an issue first and describe it in
    simple words. Say what you expected and what happened instead.
 
+## Branch workflow
+
+This rule is for everyone, including the project owner. Please follow
+it for every change, small or big.
+
+- `main` is the live branch. It is only for finished, released work.
+  Every merge into `main` deploys to the live website automatically,
+  so `main` is protected and direct pushes are blocked.
+- `dev` is the working branch. All new work joins `dev` first.
+- Always create your working branch from `dev`, never from `main`.
+- Pull the latest `dev` before you start, so your branch starts fresh.
+- Give your branch a clear name, for example `feature/saved-places`,
+  `fix/london-holiday-date`, or `docs/contribution-guide`.
+- When your work is ready, open a pull request into `dev`.
+- After review, the pull request is merged into `dev`.
+- For a release, `dev` is merged into `main` with a pull request.
+- Please never push directly to `main` or `dev`. Every change goes
+  through a working branch and a pull request.
+
 ## Make your change
 
-1. Fork the repo on GitHub.
-2. Clone your fork to your computer.
-3. Make a new branch with a clear name:
+1. Fork the repo on GitHub if you do not have write access. If you do
+   have write access, clone the repo directly.
+2. Clone the repo or your fork to your computer.
+3. Get the latest `dev` and create your branch from it:
 
 ```bash
-git checkout -b fix-london-holiday-date
+git checkout dev
+git pull origin dev
+git checkout -b fix/london-holiday-date
 ```
 
 4. Make your change. Keep it small and focused on one thing.
 5. Run the project and check your change with your own eyes.
 6. Run `npm run build` and make sure it passes.
-7. Commit with a clear message:
+7. Commit with a clear message and push your branch:
 
 ```bash
 git add .
 git commit -m "Fix London holiday date"
-git push origin fix-london-holiday-date
+git push origin fix/london-holiday-date
 ```
 
-8. Open a pull request on GitHub. In the description, say what changed
-   and why, in simple words. Add a screenshot if the design changed.
+8. Open a pull request into `dev` on GitHub. In the description, say
+   what changed and why, in simple words. Add a screenshot if the
+   design changed.
 
 ## Code style basics
 
