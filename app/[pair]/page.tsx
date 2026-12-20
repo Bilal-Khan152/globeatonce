@@ -318,7 +318,7 @@ export default async function PairPage({
           className="flex flex-wrap items-baseline justify-between gap-3 border-b-2 pb-4"
           style={{ borderColor: "var(--ink)" }}
         >
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/" aria-label="Globe At Once home" className="flex cursor-pointer items-center gap-3">
             <span
               className="logo-globe-wrap relative block h-10 w-10 shrink-0 overflow-hidden rounded-full"
               style={{ boxShadow: "0 0 0 1px var(--rule)" }}
@@ -346,7 +346,7 @@ export default async function PairPage({
                 boxShadow: "2px 2px 0 var(--shadow)",
               }}
             >
-              About
+              Home
             </Link>
           </span>
         </header>
@@ -470,7 +470,7 @@ export default async function PairPage({
           </Link>
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link href="/" className="kicker underline">
-              About
+              Home
             </Link>
             <Link href="/privacy" className="kicker underline">
               Privacy

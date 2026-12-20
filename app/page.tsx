@@ -221,39 +221,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="card mt-5 p-5 sm:p-6">
-        <p className="kicker" style={{ color: "var(--accent)" }}>
-          Made by
-        </p>
-        <h2 className="font-serif-d mt-1 text-2xl font-bold">Muhammad Bilal</h2>
-        <p className="mt-3 max-w-3xl leading-7">
-          Globe At Once is made by Muhammad Bilal, a software engineer from
-          Lahore, Pakistan. It is free to use, with no account and no
-          sign-up. Your saved places stay in your own browser. Read the{" "}
-          <Link href="/privacy" className="font-semibold underline">
-            privacy page
-          </Link>{" "}
-          for the plain details.
-        </p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <Link
-            href="/app"
-            className="border px-4 py-2 text-sm font-bold uppercase tracking-wider"
-            style={ctaStyle}
-          >
-            Check a place
-          </Link>
-          <a
-            href="https://muhammad-bilal-engineer.vercel.app/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="border px-4 py-2 text-sm font-bold uppercase tracking-wider"
-            style={quietStyle}
-          >
-            Visit his website
-          </a>
-        </div>
-      </section>
     </InfoShell>
   );
 }
