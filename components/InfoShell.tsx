@@ -1,9 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-// Shared shell for the /about and /privacy pages: same masthead and
+// Shared shell for the homepage and /privacy: same masthead and
 // footer as the rest of the atlas, back button on the left.
-export default function InfoShell({ children }: { children: ReactNode }) {
+export default function InfoShell({
+  children,
+  showBack = true,
+}: {
+  children: ReactNode;
+  showBack?: boolean;
+}) {
   return (
     <main className="min-h-screen px-4 py-5 sm:px-8">
       <div className="mx-auto max-w-[80rem]">
@@ -30,7 +36,7 @@ export default function InfoShell({ children }: { children: ReactNode }) {
           <nav aria-label="Site" className="flex items-center gap-2 sm:gap-3">
             <span className="kicker hidden xl:block">Vol. 1 · The World Atlas</span>
             <Link
-              href="/about"
+              href="/"
               className="font-mono-d whitespace-nowrap border px-3 py-1.5 text-xs font-bold uppercase tracking-wider"
               style={{
                 borderColor: "var(--ink)",
@@ -44,9 +50,10 @@ export default function InfoShell({ children }: { children: ReactNode }) {
           </nav>
         </header>
 
+        {showBack && (
         <div className="mt-5">
           <Link
-            href="/"
+            href="/app"
             className="inline-block border px-3 py-1.5 text-sm font-semibold"
             style={{
               borderColor: "var(--ink)",
@@ -57,6 +64,7 @@ export default function InfoShell({ children }: { children: ReactNode }) {
             ← Back to Globe At Once
           </Link>
         </div>
+        )}
 
         {children}
 
@@ -67,7 +75,7 @@ export default function InfoShell({ children }: { children: ReactNode }) {
           >
             <span className="kicker">Globe At Once</span>
             <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <Link href="/about" className="kicker underline">
+              <Link href="/" className="kicker underline">
                 About
               </Link>
               <Link href="/privacy" className="kicker underline">

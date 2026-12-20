@@ -26,12 +26,12 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "Globe At Once: know their time before you write",
   description:
-    "Pick a country and city. See the local time, date, holidays and clock changes there at a glance.",
+    "One page for the time, date, holidays, working hours and money of any place in the world, so you know their time before you write.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "Globe At Once: know their time before you write",
     description:
-      "Pick a country and city. See the local time, date, holidays and clock changes there at a glance.",
+      "One page for the time, date, holidays, working hours and money of any place in the world, so you know their time before you write.",
     url: SITE_URL,
     type: "website",
     siteName: "Globe At Once",

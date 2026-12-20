@@ -259,7 +259,7 @@ export default async function PairPage({
   })();
   const related = relatedPairs(pair);
   const detailHref = (open: PairCity, other: PairCity) =>
-    `/?c=${open.country.code}&city=${encodeURIComponent(open.city.name)}&yc=${other.country.code}&ycity=${encodeURIComponent(other.city.name)}`;
+    `/app?c=${open.country.code}&city=${encodeURIComponent(open.city.name)}&yc=${other.country.code}&ycity=${encodeURIComponent(other.city.name)}`;
 
   const side = (p: PairCity) => ({
     status: statusNow(
@@ -328,7 +328,7 @@ export default async function PairPage({
           <span className="flex items-center gap-3">
             <span className="kicker hidden xl:block">Vol. 1 · The World Atlas</span>
             <Link
-              href="/about"
+              href="/"
               className="font-mono-d whitespace-nowrap border px-3 py-1.5 text-xs font-bold uppercase tracking-wider"
               style={{
                 borderColor: "var(--ink)",
@@ -344,7 +344,7 @@ export default async function PairPage({
 
         <div className="mt-5">
           <Link
-            href="/"
+            href="/app"
             className="inline-block border px-3 py-1.5 text-sm font-semibold"
             style={{
               borderColor: "var(--ink)",
@@ -456,11 +456,11 @@ export default async function PairPage({
           className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t pt-3"
           style={{ borderColor: "var(--rule)" }}
         >
-          <Link href="/" className="kicker underline">
+          <Link href="/app" className="kicker underline">
             Globe At Once, all places
           </Link>
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Link href="/about" className="kicker underline">
+            <Link href="/" className="kicker underline">
               About
             </Link>
             <Link href="/privacy" className="kicker underline">

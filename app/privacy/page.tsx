@@ -119,7 +119,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
           rel="noopener noreferrer"
           className="font-semibold underline"
         >
-          portfolio
+          website
         </a>
         .
       </p>
@@ -154,11 +154,11 @@ export default function PrivacyPage() {
 
       <p className="mt-8 max-w-3xl leading-7">
         Back to the{" "}
-        <Link href="/" className="font-semibold underline">
+        <Link href="/app" className="font-semibold underline">
           atlas
         </Link>
         , or read{" "}
-        <Link href="/about" className="font-semibold underline">
+        <Link href="/" className="font-semibold underline">
           why Globe At Once exists
         </Link>
         .
