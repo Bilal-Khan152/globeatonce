@@ -78,7 +78,7 @@ export default function EntryForm() {
     <div className="mx-auto w-full max-w-2xl">
       <div className="card stub p-6 sm:p-7">
         <p className="kicker mb-2" style={{ color: "var(--accent)" }}>
-          Entry № 1 — who are we checking on?
+          Entry № 1 · Who are we checking on?
         </p>
         <h2 className="font-serif-d text-3xl font-black leading-tight">
           Pick places. Compare clocks.
@@ -125,7 +125,7 @@ export default function EntryForm() {
                     id={`entry-place-a-${row.id}`}
                     className="w-full"
                     showSearch
-                    placeholder="Pick a country — start typing"
+                    placeholder="Pick a country, start typing"
                     value={row.countryCode || undefined}
                     options={countryOptions}
                     filterOption={(input, opt) =>
@@ -185,7 +185,7 @@ export default function EntryForm() {
             </Button>
             <span className="text-sm opacity-70">
               {rows.length >= MAX_PLACES
-                ? "Six places picked — that is the limit."
+                ? "Six places picked. That is the limit."
                 : `${rows.length} of ${MAX_PLACES} places`}
             </span>
           </div>
@@ -205,7 +205,7 @@ export default function EntryForm() {
             {rows.length > 1 ? "COMPARE PLACES →" : "READ THE PAGE →"}
           </Button>
           <p className="text-center text-sm opacity-70">
-            No account. Nothing leaves your browser except two public data lookups.
+            No account needed.
           </p>
         </div>
       </div>

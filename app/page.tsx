@@ -83,12 +83,12 @@ export default function Home() {
           <button
             type="button"
             onClick={() => dispatch(backToEntry())}
-            aria-label="Globe At Once — back to start"
+            aria-label="Globe At Once, back to start"
             title="Back to start"
             className="flex cursor-pointer items-center gap-3 text-left"
           >
             <span
-              className="relative block h-11 w-11 shrink-0 overflow-hidden rounded-full"
+              className="logo-globe-wrap relative block h-11 w-11 shrink-0 overflow-hidden rounded-full"
               style={{ boxShadow: "0 0 0 1px var(--rule)" }}
               aria-hidden="true"
             >
@@ -102,7 +102,7 @@ export default function Home() {
               Globe<span style={{ color: "var(--accent)" }}> At Once</span>
             </span>
           </button>
-          <span className="kicker hidden xl:block">Vol. 1 — The World Atlas</span>
+          <span className="kicker hidden xl:block">Vol. 1 · The World Atlas</span>
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <button
               type="button"
@@ -130,7 +130,7 @@ export default function Home() {
               Before you message them, know their time.
             </p>
             <p className="mx-auto max-w-xl text-center mb-5">
-              Pick places — see their time, date, holidays and money in one glance.
+              Pick places. See their time, date, holidays and money in one glance.
             </p>
             <YourPlaceLine />
             <EntryForm />
@@ -169,9 +169,15 @@ export default function Home() {
 
       <footer className="mx-auto max-w-[80rem] mt-8">
         <div className="flex flex-wrap justify-between gap-2 border-t pt-3" style={{ borderColor: "var(--rule)" }}>
-          <span className="kicker">Times: IANA zone data in your browser</span>
-          <span className="kicker">Holidays: Nager.Date</span>
-          <span className="kicker">Country facts: built-in almanac</span>
+          <span className="kicker">Globe At Once</span>
+          <a
+            href="https://muhammad-bilal-engineer.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="kicker underline"
+          >
+            Made by Muhammad Bilal
+          </a>
         </div>
       </footer>
     </main>

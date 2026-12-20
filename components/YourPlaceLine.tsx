@@ -96,7 +96,7 @@ export default function YourPlaceLine() {
                 id="your-place-a"
                 className="w-full"
                 showSearch
-                placeholder="Pick a country — start typing"
+                placeholder="Pick a country, start typing"
                 value={draftCountry || undefined}
                 options={countryOptions}
                 filterOption={(input, opt) =>

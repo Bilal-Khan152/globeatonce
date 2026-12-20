@@ -140,7 +140,7 @@ function HoursRow({
         >
           Off today
           {hours.off && !hours.edited && hours.offReason
-            ? ` — ${hours.offReason}`
+            ? ` (${hours.offReason})`
             : ""}
         </span>
       </label>
@@ -410,7 +410,7 @@ export default function SavedPlaces() {
   };
 
   const visitor: OverlapPerson = {
-    name: yourPlace.place ? `You — ${yourPlace.place.cityName}` : "You",
+    name: yourPlace.place ? `You, ${yourPlace.place.cityName}` : "You",
     tz: visitorTz,
     weekend: visitorCountry?.weekend ?? [0, 6],
     workStart: visitorHours.start,
@@ -419,7 +419,7 @@ export default function SavedPlaces() {
     ignoreWeekend: visitorHours.edited,
   };
   const people: OverlapPerson[] = groupPlaces.map((p, i) => ({
-    name: p.label ? `${p.label} — ${p.cityName}` : p.cityName,
+    name: p.label ? `${p.label}, ${p.cityName}` : p.cityName,
     tz: p.tz,
     weekend: findCountry(p.countryCode)?.weekend ?? [0, 6],
     workStart: placeHours[i].start,
@@ -454,7 +454,7 @@ export default function SavedPlaces() {
           ? ` (${e.hours.offReason})`
           : "";
       noOverlapLines.push(
-        `No overlap — ${e.name} ${isYou ? "are" : "is"} off today${why}. ` +
+        `No overlap. ${e.name} ${isYou ? "are" : "is"} off today${why}. ` +
           `Untick “Off today” to include ${isYou ? "yourself" : "them"}.`,
       );
     }
@@ -473,7 +473,7 @@ export default function SavedPlaces() {
       const startMin = startParts.hour * 60 + startParts.minute;
       const endMin = startMin + (r.end.getTime() - r.start.getTime()) / 60000;
       noOverlapLines.push(
-        `Included, the overlap would be ${formatMin(startMin, hourCycle)}–${formatMin(endMin, hourCycle)} your time.`,
+        `Included, the overlap would be ${formatMin(startMin, hourCycle)} to ${formatMin(endMin, hourCycle)} your time.`,
       );
     } else {
       const { windows, closest } = explainOverlap(
@@ -497,7 +497,7 @@ export default function SavedPlaces() {
       );
       if (closest && closest.missing.length > 0) {
         noOverlapLines.push(
-          `Closest is ${formatMin(closest.startMin, hourCycle)} your time — only ${closest.missing.join(", ")} ${closest.missing.length === 1 ? "is" : "are"} out. Change their hours above to bend.`,
+          `Closest is ${formatMin(closest.startMin, hourCycle)} your time. Only ${closest.missing.join(", ")} ${closest.missing.length === 1 ? "is" : "are"} out. Change their hours above to bend.`,
         );
       }
     }
@@ -535,7 +535,7 @@ export default function SavedPlaces() {
         <section className="card-dashed mt-5 p-5">
           <p className="font-serif-d text-2xl font-black">Nothing saved yet.</p>
           <p className="mt-2">
-            Check a place, tap <strong>Save this place</strong> — it lands here.
+            Check a place, tap <strong>Save this place</strong> and it lands here.
           </p>
         </section>
       ) : (
@@ -556,7 +556,7 @@ export default function SavedPlaces() {
                     className="text-left cursor-pointer"
                   >
                     <p className="kicker" style={{ color: "var(--accent)" }}>
-                      {p.label ? `${p.label} — ` : ""}
+                      {p.label ? `${p.label}, ` : ""}
                       {p.countryName}
                     </p>
                     <h3 className="font-serif-d text-3xl font-black leading-none mt-1 underline decoration-dotted underline-offset-4">
@@ -610,7 +610,7 @@ export default function SavedPlaces() {
                     <Input
                       autoComplete="off"
                       name="saved-place-name"
-                      placeholder="Name — e.g. Sara"
+                      placeholder="Name, e.g. Sara"
                       value={renameText}
                       maxLength={80}
                       onChange={(e) => setRenameText(e.target.value)}
@@ -645,7 +645,7 @@ export default function SavedPlaces() {
       {/* group call time */}
       <section className={`card p-5 sm:p-6 ${saved.length === 0 ? "mt-5" : ""}`}>
         <p className="kicker" style={{ color: "var(--accent)" }}>
-          Meeting ground — up to four places
+          Meeting ground, up to four places
         </p>
         <h3 className="font-serif-d text-3xl font-black mt-1">Group call time</h3>
 
@@ -715,7 +715,7 @@ export default function SavedPlaces() {
                   key={p.id}
                   name={
                     p.label
-                      ? `${p.label} — ${p.cityName}, ${p.countryName}`
+                      ? `${p.label}, ${p.cityName}, ${p.countryName}`
                       : `${p.cityName}, ${p.countryName}`
                   }
                   tz={p.tz}

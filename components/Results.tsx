@@ -63,7 +63,7 @@ import { relatedPairLinksFor } from "@/lib/seo-pairs";
 /** Rates: big ones get 2 decimals, small ones keep enough significant
  *  decimals that a tiny rate never rounds to 0. */
 function formatRate(x: number): string {
-  if (!Number.isFinite(x) || x <= 0) return "—";
+  if (!Number.isFinite(x) || x <= 0) return "n/a";
   if (x >= 100)
     return x.toLocaleString("en-US", {
       minimumFractionDigits: 2,
@@ -142,7 +142,6 @@ export default function Results() {
   const [workEnd, setWorkEnd] = useState(place.workEnd);
   const [holidays, setHolidays] = useState<Holiday[] | null>(null);
   const [holidayError, setHolidayError] = useState(false);
-  const [holidaySource, setHolidaySource] = useState<"nager" | "google">("nager");
   const [longWeekends, setLongWeekends] = useState<LongWeekend[]>([]);
   const [rates, setRates] = useState<Record<string, number> | null>(null);
   const [rateUpdated, setRateUpdated] = useState<string | null>(null);
@@ -256,7 +255,6 @@ export default function Results() {
       const result = await fetchHolidays(place.countryCode);
       if (!alive) return;
       setHolidayResult(result);
-      setHolidaySource(result.source);
       setHolidayError(result.error);
       setHolidays(result.holidays);
       // No long-weekend data exists for the backup-source countries (it is a
@@ -348,7 +346,7 @@ export default function Results() {
     let last = first;
     while (last + 1 < strip.length && strip[last + 1].overlap) last++;
     const end = new Date(strip[last].startUtc.getTime() + 30 * 60000);
-    return `${formatHM(visitorTz, strip[first].startUtc, hourCycle)}–${formatHM(visitorTz, end, hourCycle)} your time`;
+    return `${formatHM(visitorTz, strip[first].startUtc, hourCycle)} to ${formatHM(visitorTz, end, hourCycle)} your time`;
   })();
   // Same display year as the holiday list above.
   const displayYear = upcomingAll[0]?.date.slice(0, 4);
@@ -367,7 +365,7 @@ export default function Results() {
     const yourWhere = yourPlace.place
       ? `${yourPlace.place.cityName}, ${yourPlace.place.countryName}`
       : visitorTz.replace("_", " ");
-    return `${hourLabel(9, hourCycle)}–${hourLabel(18, hourCycle)} in ${place.cityName} today is ${formatClock(visitorTz, startUtc, hourCycle)}–${formatClock(visitorTz, endUtc, hourCycle)} in your time (${yourWhere}).`;
+    return `${hourLabel(9, hourCycle)} to ${hourLabel(18, hourCycle)} in ${place.cityName} today is ${formatClock(visitorTz, startUtc, hourCycle)} to ${formatClock(visitorTz, endUtc, hourCycle)} in your time (${yourWhere}).`;
   })();
 
   const placeSaved = isSaved(savedList, place);
@@ -436,7 +434,7 @@ export default function Results() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="kicker" style={{ color: "var(--accent)" }}>
-            The page for {place.label ? `${place.label} — ` : ""}{place.cityName}
+            The page for {place.label ? `${place.label}, ` : ""}{place.cityName}
           </p>
           <h2 className="font-serif-d text-4xl font-bold leading-tight mt-1">
             {place.cityName}, {place.countryName}
@@ -463,7 +461,7 @@ export default function Results() {
             unoptimized
           />
           <div className="min-w-[200px]">
-            <p className="kicker">Local time now — {formatOffset(offsetMinutes(place.tz, now))}</p>
+            <p className="kicker">Local time now · {formatOffset(offsetMinutes(place.tz, now))}</p>
             <p className="font-mono-d text-4xl sm:text-5xl font-bold leading-none tracking-tight mt-1 tabular-nums">
               {formatClock(place.tz, now, hourCycle)}
             </p>
@@ -479,7 +477,7 @@ export default function Results() {
               }}
             >
               {status}
-              {todayHoliday ? " — holiday" : ""}
+              {todayHoliday ? " (holiday)" : ""}
             </span>
             <p className="text-lg font-semibold leading-snug">{formatGap(gap)}</p>
             <p className="font-mono-d text-sm opacity-70 tabular-nums">
@@ -495,7 +493,7 @@ export default function Results() {
           <div>
             <p className="kicker opacity-70">Best call today</p>
             <p className="mt-1">
-              {bestWindow ?? (status === "Weekend" ? "Weekend there — no overlap" : "No overlap today")}
+              {bestWindow ?? (status === "Weekend" ? "Weekend there, no overlap" : "No overlap today")}
             </p>
           </div>
           <div>
@@ -531,11 +529,11 @@ export default function Results() {
         <div className="grid items-stretch gap-5 lg:grid-cols-3">
         {/* working week */}
         <section className="card flex h-full flex-col p-6">
-          <p className="kicker" style={{ color: "var(--accent)" }}>№ 01 — The working week</p>
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 01 · The working week</p>
           <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">When they work, when they rest</h3>
           <p className="mt-3">
             Weekend:{" "}
-            <strong>{weekend.map((d) => DAY_NAMES[d]).join(" & ") || "—"}</strong>
+            <strong>{weekend.map((d) => DAY_NAMES[d]).join(" & ") || "None"}</strong>
           </p>
           <p className="kicker mt-3 opacity-60">Typical hours</p>
           <div className="flex items-center gap-2 mt-2 flex-nowrap">
@@ -576,7 +574,7 @@ export default function Results() {
 
         {/* clock change */}
         <section className="card flex h-full flex-col p-6">
-          <p className="kicker" style={{ color: "var(--accent)" }}>№ 02 — The moving clock</p>
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 02 · The moving clock</p>
           <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">Next clock change</h3>
           {change ? (
             <>
@@ -596,7 +594,7 @@ export default function Results() {
               </p>
               <p className="mt-2">
                 After that day the gap becomes{" "}
-                <strong>{changeGap === null ? "—" : formatGap(changeGap)}</strong>. Recurring
+                <strong>{changeGap === null ? "unknown" : formatGap(changeGap)}</strong>. Recurring
                 calls shift with it.
               </p>
               <div className="h-4" />
@@ -624,7 +622,7 @@ export default function Results() {
           ) : (
             <p className="mt-3">
               No clock change in the next 12 months. The time in {place.cityName} stays{" "}
-              {formatOffset(offsetMinutes(place.tz, now))} all year — the gap only moves when{" "}
+              {formatOffset(offsetMinutes(place.tz, now))} all year. The gap only moves when{" "}
               <em>your</em> clock moves.
             </p>
           )}
@@ -632,12 +630,12 @@ export default function Results() {
 
         {/* holidays */}
         <section className="card flex h-full flex-col p-6">
-          <p className="kicker" style={{ color: "var(--accent)" }}>№ 03 — Days off</p>
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 03 · Days off</p>
           <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">Public holidays</h3>
           {holidayError ? (
             <p className="mt-3">
               Holiday data is not available for {place.countryName} yet. This is on our list to
-              fix properly rather than guess — no made-up dates here.
+              fix properly rather than guess. No made-up dates here.
             </p>
           ) : holidays === null ? (
             <p className="mt-3 font-mono-d">Looking up the holiday ledger…</p>
@@ -665,7 +663,7 @@ export default function Results() {
                     <li key={h.date} className="flex items-center justify-between gap-3 border-b pb-2" style={{ borderColor: "var(--rule)" }}>
                       <span>
                         <strong>{h.name}</strong>
-                        <span className="opacity-60"> — {h.date}</span>
+                        <span className="opacity-60"> · {h.date}</span>
                       </span>
                       <span className="flex items-center gap-2 whitespace-nowrap">
                         <span className="font-mono-d">
@@ -742,12 +740,6 @@ export default function Results() {
                 </p>
               )}
               </div>
-              <p className="mt-2 text-xs opacity-60">
-                Source:{" "}
-                {holidaySource === "google"
-                  ? "Google public holiday calendar data (backup source — Nager.Date has no holiday data for this country)."
-                  : "Nager.Date public holiday data."}
-              </p>
             </>
           )}
         </section>
@@ -757,7 +749,7 @@ export default function Results() {
         <section className="card p-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="kicker" style={{ color: "var(--accent)" }}>№ 04 — Meeting ground</p>
+              <p className="kicker" style={{ color: "var(--accent)" }}>№ 04 · Meeting ground</p>
               <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">Best time to call</h3>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-sm opacity-80">
@@ -803,10 +795,10 @@ export default function Results() {
           ) : (
             <p className="mt-3">
               {todayHoliday
-                ? `Public holiday in ${place.cityName} today (${todayHoliday.name}) — no working overlap.`
+                ? `Public holiday in ${place.cityName} today (${todayHoliday.name}). No working overlap.`
                 : status === "Weekend"
-                  ? `Weekend in ${place.cityName} today — no working overlap.`
-                  : `No overlap between ${hourLabel(workStart, hourCycle)}–${hourLabel(workEnd, hourCycle)} there and ${hourLabel(visitorWorkStart, hourCycle)}–${hourLabel(visitorWorkEnd, hourCycle)} your time today — someone has to bend a little.`}
+                  ? `Weekend in ${place.cityName} today. No working overlap.`
+                  : `No overlap between ${hourLabel(workStart, hourCycle)} to ${hourLabel(workEnd, hourCycle)} there and ${hourLabel(visitorWorkStart, hourCycle)} to ${hourLabel(visitorWorkEnd, hourCycle)} your time today. Someone has to bend a little.`}
             </p>
           )}
         </section>
@@ -814,7 +806,7 @@ export default function Results() {
         <div className="grid items-stretch gap-5 lg:grid-cols-12">
         {/* country extras */}
         <section className="card-dashed flex h-full flex-col p-6 lg:col-span-7">
-          <p className="kicker" style={{ color: "var(--accent)" }}>№ 05 — Almanac entry</p>
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 05 · Almanac entry</p>
           <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">{place.countryName}, in brief</h3>
           <div className="mt-4 grid gap-6 border-t pt-4 md:grid-cols-2" style={{ borderColor: "var(--rule)" }}>
           {extras ? (
@@ -846,11 +838,11 @@ export default function Results() {
           {extras && selectedCurrency && visitorCurrency && (
             <div className="md:border-l md:pl-6" style={{ borderColor: "var(--rule)" }}>
               <p className="kicker" style={{ color: "var(--accent)" }}>
-                In your money — {visitorCurrency}
+                In your money · {visitorCurrency}
               </p>
               {selectedCurrency === visitorCurrency ? (
                 <p className="mt-2">
-                  Same currency as yours ({selectedCurrency}) — nothing to
+                  Same currency as yours ({selectedCurrency}), nothing to
                   convert.
                 </p>
               ) : rateFailed ||
@@ -892,7 +884,7 @@ export default function Results() {
                     {rateUpdated
                       ? `, updated ${new Date(rateUpdated).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`
                       : ""}{" "}
-                    (open.er-api.com). Your bank or transfer service will give
+                    . Your bank or transfer service will give
                     a little less.
                   </p>
                 </>
@@ -900,12 +892,11 @@ export default function Results() {
             </div>
           )}
           </div>
-          <p className="mt-3 text-xs opacity-60">Built-in almanac data.</p>
         </section>
 
         {/* future date */}
         <section className="card flex h-full flex-col p-6 lg:col-span-5">
-          <p className="kicker" style={{ color: "var(--accent)" }}>№ 06 — A date ahead</p>
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 06 · A date ahead</p>
           <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">Check a future date</h3>
           <div className="mt-4 flex flex-col gap-4">
           <div>
@@ -928,7 +919,7 @@ export default function Results() {
                 <strong>
                   {DAY_NAMES[future.weekday]}, {future.dateStr}
                 </strong>{" "}
-                in {place.cityName} — {future.isWeekend ? "weekend" : "working day"}.
+                in {place.cityName}: {future.isWeekend ? "weekend" : "working day"}.
               </p>
               <p>
                 {!future.holidayKnown
@@ -938,7 +929,7 @@ export default function Results() {
                     : "Not a public holiday."}
               </p>
               <p className="font-mono-d">
-                {formatOffset(future.offsetMins)} that day — {formatGap(future.gapHrs)}
+                {formatOffset(future.offsetMins)} that day, {formatGap(future.gapHrs)}
               </p>
               {future.changes.length > 0 ? (
                 future.changes.map((c) => (
@@ -967,7 +958,7 @@ export default function Results() {
         {/* share preview */}
         <section className="card-dashed flex flex-wrap items-center justify-between gap-4 p-6">
           <div>
-          <p className="kicker opacity-70">№ 07 — Share it</p>
+          <p className="kicker opacity-70">№ 07 · Share it</p>
           <p className="mt-1 max-w-prose font-serif-d italic leading-snug">“{sharePreview}”</p>
         </div>
         <Button className="btn-almanac" type="primary" onClick={copyLink}>

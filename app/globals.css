@@ -109,6 +109,15 @@ input[type="checkbox"] {
    like the earth turning. The strip holds two copies of the artwork side by
    side and shifts by exactly one copy (50% of the strip), so the loop seam
    is invisible and the motion never stops. */
+/* hard clip: transformed children can escape border-radius + overflow
+   clipping in some browsers and leak artwork fragments outside the
+   circle; clip-path + isolation + paint containment keep it sealed */
+.logo-globe-wrap {
+  clip-path: circle(50% at 50% 50%);
+  isolation: isolate;
+  contain: paint;
+  transform: translateZ(0);
+}
 .logo-globe-strip {
   position: absolute;
   top: 0;

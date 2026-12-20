@@ -111,7 +111,7 @@ function bestCallWindows(pair: CityPair, now: Date, ignoreWeekend = false): stri
     formatClock(tz, d, "h12").replace(/:\d{2}(?=\s[AP]M)/, "");
   return ranges.map(
     (r) =>
-      `${fmt(pair.from.city.tz, r.start)}–${fmt(pair.from.city.tz, r.end)} ${pair.from.city.name} time (${fmt(pair.to.city.tz, r.start)}–${fmt(pair.to.city.tz, r.end)} in ${pair.to.city.name})`,
+      `${fmt(pair.from.city.tz, r.start)} to ${fmt(pair.from.city.tz, r.end)} ${pair.from.city.name} time (${fmt(pair.to.city.tz, r.start)} to ${fmt(pair.to.city.tz, r.end)} in ${pair.to.city.name})`,
   );
 }
 
@@ -194,10 +194,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { pair: raw } = await params;
   const pair = resolvePairSlug(raw);
-  if (!pair) return { title: "Not found — Globe At Once" };
+  if (!pair) return { title: "Not found | Globe At Once" };
   const now = new Date();
   const gap = gapText(pair, now);
-  const title = `${pair.from.city.name} to ${pair.to.city.name} Time Difference — Globe At Once`;
+  const title = `${pair.from.city.name} to ${pair.to.city.name} Time Difference | Globe At Once`;
   const description = `${gap.sentence} Live clocks, working hours, best time to call, holidays and clock changes for ${pair.from.city.name} (${pair.from.country.name}) and ${pair.to.city.name} (${pair.to.country.name}).`;
   const url = `${SITE_URL}/${pair.slug}`;
   return {
@@ -250,7 +250,7 @@ export default async function PairPage({
     if (toHolidayToday)
       reasons.push(`Public holiday in ${pair.to.city.name} today (${toHolidayToday.name})`);
     if (reasons.length) {
-      const head = `${reasons.join(". ")} — no working overlap.`;
+      const head = `${reasons.join(". ")}. No working overlap.`;
       return weekdayWindows.length
         ? `${head} On a working day, overlap is ${weekdayWindows.join("; ")}.`
         : `${head} Their typical working hours do not overlap on working days either. Someone has to bend a little.`;
@@ -311,7 +311,7 @@ export default async function PairPage({
         >
           <Link href="/" className="flex items-center gap-3">
             <span
-              className="relative block h-10 w-10 shrink-0 overflow-hidden rounded-full"
+              className="logo-globe-wrap relative block h-10 w-10 shrink-0 overflow-hidden rounded-full"
               style={{ boxShadow: "0 0 0 1px var(--rule)" }}
               aria-hidden="true"
             >
@@ -325,7 +325,7 @@ export default async function PairPage({
               Globe<span style={{ color: "var(--accent)" }}> At Once</span>
             </span>
           </Link>
-          <span className="kicker">Vol. 1 — The World Atlas</span>
+          <span className="kicker">Vol. 1 · The World Atlas</span>
         </header>
 
         <div className="mt-5">
@@ -442,11 +442,17 @@ export default async function PairPage({
           className="mt-10 flex flex-wrap justify-between gap-2 border-t pt-3"
           style={{ borderColor: "var(--rule)" }}
         >
-          <span className="kicker">Times: IANA time zone data</span>
-          <span className="kicker">Holidays: Nager.Date</span>
           <Link href="/" className="kicker underline">
-            Globe At Once — all places
+            Globe At Once, all places
           </Link>
+          <a
+            href="https://muhammad-bilal-engineer.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="kicker underline"
+          >
+            Made by Muhammad Bilal
+          </a>
         </footer>
       </div>
     </main>

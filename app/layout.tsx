@@ -24,12 +24,12 @@ const sans = Archivo({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Globe At Once — know their time before you write",
+  title: "Globe At Once: know their time before you write",
   description:
     "Pick a country and city. See the local time, date, holidays and clock changes there at a glance.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Globe At Once — know their time before you write",
+    title: "Globe At Once: know their time before you write",
     description:
       "Pick a country and city. See the local time, date, holidays and clock changes there at a glance.",
     url: SITE_URL,

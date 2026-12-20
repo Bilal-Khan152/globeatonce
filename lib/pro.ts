@@ -714,7 +714,7 @@ interface ClockChangeEventArgs {
    Outlook links so all three routes carry the same words and dates. */
 function holidayEvent(args: HolidayEventArgs) {
   return {
-    title: `${args.holidayName} — public holiday in ${args.countryName}`,
+    title: `${args.holidayName}, public holiday in ${args.countryName}`,
     details: `Public holiday in ${args.cityName}, ${args.countryName}. Added from Globe At Once.`,
   };
 }

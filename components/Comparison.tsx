@@ -145,7 +145,7 @@ export default function Comparison() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="kicker" style={{ color: "var(--accent)" }}>
-            Comparison — {places.length} places
+            Comparison, {places.length} places
           </p>
           <h2 className="font-serif-d text-4xl sm:text-5xl font-black leading-none mt-1">
             Places at once
@@ -171,7 +171,7 @@ export default function Comparison() {
             <p className="kicker" style={{ color: "var(--accent)" }}>
               Your place
               {yourPlace.place
-                ? ` — ${yourPlace.place.cityName}, ${yourPlace.place.countryName}`
+                ? `, ${yourPlace.place.cityName}, ${yourPlace.place.countryName}`
                 : ""}
             </p>
             <p className="font-mono-d text-4xl sm:text-5xl font-bold leading-none mt-1">
@@ -229,7 +229,7 @@ export default function Comparison() {
               className="card stub p-5"
             >
               <p className="kicker" style={{ color: "var(--accent)" }}>
-                {p.label ? `${p.label} — ` : ""}
+                {p.label ? `${p.label}, ` : ""}
                 {p.countryName}
               </p>
               <h3 className="font-serif-d text-3xl font-black leading-none mt-1">
@@ -267,7 +267,7 @@ export default function Comparison() {
                     : todayHoliday
                       ? `Holiday today: ${todayHoliday.name}.`
                       : nextHoliday
-                        ? `Next holiday: ${nextHoliday.name} — ${nextHoliday.date}.`
+                        ? `Next holiday: ${nextHoliday.name}, ${nextHoliday.date}.`
                         : "No holiday today."}
               </p>
               <p className="mt-1 text-sm">
