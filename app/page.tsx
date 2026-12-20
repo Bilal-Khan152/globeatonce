@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import InfoShell from "@/components/InfoShell";
+import WorldMap from "@/components/WorldMap";
 import { ENTRY_PAIR_LINKS, OG_IMAGE, OG_IMAGE_META, SITE_URL } from "@/lib/seo-pairs";
 
 export const metadata: Metadata = {
@@ -84,6 +85,8 @@ const quietStyle = {
 export default function HomePage() {
   return (
     <InfoShell showBack={false}>
+      <div className="grid items-center gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10">
+        <div>
       <p className="kicker mt-8" style={{ color: "var(--accent)" }}>
         The World Atlas
       </p>
@@ -105,6 +108,11 @@ export default function HomePage() {
           Check a place
         </Link>
         <span className="text-sm">Free. No account. No sign-up.</span>
+      </div>
+        </div>
+        <div className="mx-auto w-full max-w-xl lg:max-w-none">
+          <WorldMap />
+        </div>
       </div>
 
       <div className="mt-10 grid gap-5 lg:grid-cols-3">
