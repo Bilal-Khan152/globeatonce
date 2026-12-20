@@ -104,6 +104,18 @@ export default function Home() {
           </button>
           <span className="kicker hidden xl:block">Vol. 1 · The World Atlas</span>
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <Link
+              href="/about"
+              className="font-mono-d whitespace-nowrap border px-3 py-1.5 text-xs font-bold uppercase tracking-wider"
+              style={{
+                borderColor: "var(--ink)",
+                background: "var(--paper-card)",
+                color: "var(--accent)",
+                boxShadow: "2px 2px 0 var(--shadow)",
+              }}
+            >
+              About
+            </Link>
             <button
               type="button"
               onClick={() => dispatch(showSaved())}
@@ -168,16 +180,24 @@ export default function Home() {
       </div>
 
       <footer className="mx-auto max-w-[80rem] mt-8">
-        <div className="flex flex-wrap justify-between gap-2 border-t pt-3" style={{ borderColor: "var(--rule)" }}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3" style={{ borderColor: "var(--rule)" }}>
           <span className="kicker">Globe At Once</span>
-          <a
-            href="https://muhammad-bilal-engineer.vercel.app/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="kicker underline"
-          >
-            Made by Muhammad Bilal
-          </a>
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link href="/about" className="kicker underline">
+              About
+            </Link>
+            <Link href="/privacy" className="kicker underline">
+              Privacy
+            </Link>
+            <a
+              href="https://muhammad-bilal-engineer.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="kicker underline"
+            >
+              Made by Muhammad Bilal
+            </a>
+          </nav>
         </div>
       </footer>
     </main>

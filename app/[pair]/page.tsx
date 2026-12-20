@@ -325,7 +325,21 @@ export default async function PairPage({
               Globe<span style={{ color: "var(--accent)" }}> At Once</span>
             </span>
           </Link>
-          <span className="kicker">Vol. 1 · The World Atlas</span>
+          <span className="flex items-center gap-3">
+            <span className="kicker hidden xl:block">Vol. 1 · The World Atlas</span>
+            <Link
+              href="/about"
+              className="font-mono-d whitespace-nowrap border px-3 py-1.5 text-xs font-bold uppercase tracking-wider"
+              style={{
+                borderColor: "var(--ink)",
+                background: "var(--paper-card)",
+                color: "var(--accent)",
+                boxShadow: "2px 2px 0 var(--shadow)",
+              }}
+            >
+              About
+            </Link>
+          </span>
         </header>
 
         <div className="mt-5">
@@ -439,20 +453,28 @@ export default async function PairPage({
         </nav>
 
         <footer
-          className="mt-10 flex flex-wrap justify-between gap-2 border-t pt-3"
+          className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t pt-3"
           style={{ borderColor: "var(--rule)" }}
         >
           <Link href="/" className="kicker underline">
             Globe At Once, all places
           </Link>
-          <a
-            href="https://muhammad-bilal-engineer.vercel.app/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="kicker underline"
-          >
-            Made by Muhammad Bilal
-          </a>
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link href="/about" className="kicker underline">
+              About
+            </Link>
+            <Link href="/privacy" className="kicker underline">
+              Privacy
+            </Link>
+            <a
+              href="https://muhammad-bilal-engineer.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="kicker underline"
+            >
+              Made by Muhammad Bilal
+            </a>
+          </nav>
         </footer>
       </div>
     </main>

@@ -7,6 +7,8 @@ import { POPULAR_PAIR_SLUGS, SITE_URL } from "@/lib/seo-pairs";
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: SITE_URL, changeFrequency: "weekly", priority: 1 },
+    { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${SITE_URL}/privacy`, changeFrequency: "monthly", priority: 0.4 },
     ...POPULAR_PAIR_SLUGS.map((slug) => ({
       url: `${SITE_URL}/${slug}`,
       changeFrequency: "daily" as const,
