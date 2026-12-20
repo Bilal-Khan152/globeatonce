@@ -75,7 +75,7 @@ export default function EntryForm() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-xl">
+    <div className="mx-auto w-full max-w-2xl">
       <div className="card stub p-6 sm:p-7">
         <p className="kicker mb-2" style={{ color: "var(--accent)" }}>
           Entry № 1 — who are we checking on?

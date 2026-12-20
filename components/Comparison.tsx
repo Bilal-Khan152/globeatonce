@@ -137,7 +137,7 @@ export default function Comparison() {
     : null;
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="mx-auto w-full max-w-[80rem]">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="kicker" style={{ color: "var(--accent)" }}>

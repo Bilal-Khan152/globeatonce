@@ -76,7 +76,7 @@ export default function Home() {
   const compact = place.phase !== "entry";
   return (
     <main className="min-h-screen px-4 py-6 sm:px-8">
-      <header className="mx-auto max-w-5xl">
+      <header className="mx-auto max-w-[80rem]">
         <div className="flex items-center justify-end gap-3 pb-2 sm:justify-between">
           <span className="kicker hidden sm:block">Est. for people who work across clocks</span>
           <div className="flex items-center gap-4">
@@ -155,7 +155,7 @@ export default function Home() {
         {place.phase === "saved" && <SavedPlaces />}
       </div>
 
-      <footer className="mx-auto max-w-5xl mt-8">
+      <footer className="mx-auto max-w-[80rem] mt-8">
         <div className="rule-double pt-3 flex flex-wrap justify-between gap-2">
           <span className="kicker">Times: IANA zone data in your browser</span>
           <span className="kicker">Holidays: Nager.Date</span>

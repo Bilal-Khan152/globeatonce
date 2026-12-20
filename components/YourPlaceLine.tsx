@@ -68,7 +68,7 @@ export default function YourPlaceLine() {
       : "from your browser";
 
   return (
-    <div className="mx-auto w-full max-w-xl mb-4">
+    <div className="mx-auto w-full max-w-2xl mb-4">
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
         <span className="kicker" style={{ color: "var(--accent)" }}>
           Your place
