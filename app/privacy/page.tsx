@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import InfoShell from "@/components/InfoShell";
-import { SITE_URL } from "@/lib/seo-pairs";
+import { OG_IMAGE, OG_IMAGE_META, SITE_URL } from "@/lib/seo-pairs";
 
 export const metadata: Metadata = {
   title: "Privacy | Globe At Once",
@@ -15,6 +15,14 @@ export const metadata: Metadata = {
     url: `${SITE_URL}/privacy`,
     type: "website",
     siteName: "Globe At Once",
+    images: [OG_IMAGE_META],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Privacy | Globe At Once",
+    description:
+      "No account, no sign-up, no ads, no tracking. Your saved places stay in your own browser.",
+    images: [OG_IMAGE],
   },
 };
 

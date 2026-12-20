@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import InfoShell from "@/components/InfoShell";
-import { ENTRY_PAIR_LINKS, SITE_URL } from "@/lib/seo-pairs";
+import { ENTRY_PAIR_LINKS, OG_IMAGE, OG_IMAGE_META, SITE_URL } from "@/lib/seo-pairs";
 
 export const metadata: Metadata = {
   title: "Globe At Once: know their time before you write",
@@ -15,6 +15,14 @@ export const metadata: Metadata = {
     url: SITE_URL,
     type: "website",
     siteName: "Globe At Once",
+    images: [OG_IMAGE_META],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Globe At Once: know their time before you write",
+    description:
+      "One page for the time, date, holidays, working hours and money of any place in the world.",
+    images: [OG_IMAGE],
   },
 };
 

@@ -13,6 +13,15 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ?? "https://globeatonce.com"
 ).replace(/\/$/, "");
 
+// Share picture shown when a link is sent on WhatsApp, LinkedIn and similar.
+export const OG_IMAGE = `${SITE_URL}/og.png`;
+export const OG_IMAGE_META = {
+  url: OG_IMAGE,
+  width: 1200,
+  height: 630,
+  alt: "Globe At Once: know their time before you write",
+};
+
 export interface PairCity {
   city: City;
   country: Country;
