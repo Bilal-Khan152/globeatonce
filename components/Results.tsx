@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { Button, DatePicker, Dropdown, InputNumber, Select } from "antd";
 import dayjs from "dayjs";
 import { useDispatch, useSelector } from "react-redux";
@@ -418,6 +419,20 @@ export default function Results() {
 
   return (
     <div className="mx-auto w-full max-w-[80rem]">
+      <div className="mb-3 flex flex-wrap gap-2">
+        {place.resultsFromCompare ? (
+          <>
+            <Button className="calendar-btn" onClick={() => dispatch(backToComparison())}>
+              ← Back to comparison
+            </Button>
+            <Button className="btn-almanac" onClick={() => dispatch(backToEntry())}>
+              Check another place
+            </Button>
+          </>
+        ) : (
+          <Button className="btn-almanac" onClick={() => dispatch(backToEntry())}>← Check another place</Button>
+        )}
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="kicker" style={{ color: "var(--accent)" }}>
@@ -432,21 +447,6 @@ export default function Results() {
             {placeSaved ? "Saved ✓" : "Save this place"}
           </Button>
           <Button className="btn-almanac" onClick={copyLink}>{copied ? "Link copied ✓" : "Copy link"}</Button>
-          {place.resultsFromCompare ? (
-            <>
-              <Button
-                className="calendar-btn"
-                onClick={() => dispatch(backToComparison())}
-              >
-                ← Back to comparison
-              </Button>
-              <Button className="btn-almanac" onClick={() => dispatch(backToEntry())}>
-                Check another place
-              </Button>
-            </>
-          ) : (
-            <Button className="btn-almanac" onClick={() => dispatch(backToEntry())}>← Check another place</Button>
-          )}
         </div>
       </div>
 
@@ -982,13 +982,13 @@ export default function Results() {
         <ul className="mt-3 flex flex-wrap gap-2">
           {relatedPairLinksFor(place.countryCode, place.cityName).map((r) => (
             <li key={r.slug}>
-              <a
+              <Link
                 href={`/${r.slug}`}
                 className="inline-block border px-3 py-1.5 text-sm font-semibold"
                 style={{ borderColor: "var(--ink)", background: "var(--paper-card)", boxShadow: "2px 2px 0 var(--shadow)" }}
               >
                 {r.from.city.name} to {r.to.city.name}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>

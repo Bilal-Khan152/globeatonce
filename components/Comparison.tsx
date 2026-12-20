@@ -139,6 +139,9 @@ export default function Comparison() {
 
   return (
     <div className="mx-auto w-full max-w-[80rem]">
+      <div className="mb-3">
+        <Button onClick={() => dispatch(backToEntry())}>← Check another place</Button>
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="kicker" style={{ color: "var(--accent)" }}>
@@ -157,9 +160,6 @@ export default function Comparison() {
             onClick={() => dispatch(openGroupCall(places))}
           >
             Group call time
-          </Button>
-          <Button onClick={() => dispatch(backToEntry())}>
-            ← Check another place
           </Button>
         </div>
       </div>

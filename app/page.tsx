@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useDispatch, useSelector } from "react-redux";
 import Comparison from "@/components/Comparison";
 import EntryForm from "@/components/EntryForm";
@@ -77,11 +78,32 @@ export default function Home() {
   const compact = place.phase !== "entry";
   return (
     <main className="min-h-screen px-4 py-5 sm:px-8">
-      <header className="mx-auto max-w-[80rem] border-b-2 pb-4" style={{ borderColor: "var(--ink)" }}>
-        <div className="flex items-center justify-end gap-3 pb-2 sm:justify-between">
-          <span className="kicker hidden sm:block">Est. for people who work across clocks</span>
-          <div className="flex items-center gap-4">
-            <span className="kicker hidden sm:block">Vol. 1 — The World Atlas</span>
+      <header className="mx-auto max-w-[80rem] border-b-2 pb-3" style={{ borderColor: "var(--ink)" }}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <button
+            type="button"
+            onClick={() => dispatch(backToEntry())}
+            aria-label="Globe At Once — back to start"
+            title="Back to start"
+            className="flex cursor-pointer items-center gap-3 text-left"
+          >
+            <span
+              className="relative block h-11 w-11 shrink-0 overflow-hidden rounded-full"
+              style={{ boxShadow: "0 0 0 1px var(--rule)" }}
+              aria-hidden="true"
+            >
+              <span className="logo-globe-strip" aria-hidden="true">
+                <span className="logo-globe-face" />
+                <span className="logo-globe-face" />
+              </span>
+              <span className="logo-globe-shade" aria-hidden="true" />
+            </span>
+            <span className="font-serif-d text-3xl font-bold leading-none tracking-tight">
+              Globe<span style={{ color: "var(--accent)" }}> At Once</span>
+            </span>
+          </button>
+          <span className="kicker hidden xl:block">Vol. 1 — The World Atlas</span>
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => dispatch(showSaved())}
@@ -99,40 +121,14 @@ export default function Home() {
             <ThemeToggle />
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => dispatch(backToEntry())}
-          aria-label="Globe At Once — back to start"
-          title="Back to start"
-          className={`${compact ? "mt-3" : "mt-4"} flex cursor-pointer items-center gap-3 text-left sm:gap-4`}
-        >
-          <div
-            className={`relative shrink-0 overflow-hidden rounded-full ${compact ? "h-10 w-10" : "h-20 w-20 sm:h-24 sm:w-24"}`}
-            style={{ boxShadow: "0 0 0 1px var(--rule)" }}
-            aria-hidden="true"
-          >
-            <div className="logo-globe-strip" aria-hidden="true">
-              <div className="logo-globe-face" />
-              <div className="logo-globe-face" />
-            </div>
-            <div className="logo-globe-shade" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className={`font-serif-d font-bold leading-none tracking-tight ${compact ? "text-[28px]" : "text-5xl sm:text-7xl"}`}>
-              Globe<span style={{ color: "var(--accent)" }}> At Once</span>
-            </h1>
-            {!compact && (
-              <p className="font-serif-d italic text-lg sm:text-xl mt-2">
-                Before you message them, know their time.
-              </p>
-            )}
-          </div>
-        </button>
       </header>
 
       <div className={compact ? "mt-5" : "mt-7"}>
         {place.phase === "entry" && (
           <>
+            <p className="font-serif-d mx-auto mb-2 text-center text-2xl italic">
+              Before you message them, know their time.
+            </p>
             <p className="mx-auto max-w-xl text-center mb-5">
               Pick places — see their time, date, holidays and money in one glance.
             </p>
@@ -143,13 +139,13 @@ export default function Home() {
               <ul className="mt-3 flex flex-wrap justify-center gap-2">
                 {ENTRY_PAIR_LINKS.map((r) => (
                   <li key={r.slug}>
-                    <a
+                    <Link
                       href={`/${r.slug}`}
                       className="inline-block border px-3 py-1.5 text-sm font-semibold"
                       style={{ borderColor: "var(--ink)", background: "var(--paper-card)", boxShadow: "2px 2px 0 var(--shadow)" }}
                     >
                       {r.from.city.name} to {r.to.city.name}
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>

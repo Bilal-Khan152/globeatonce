@@ -505,16 +505,7 @@ export default function SavedPlaces() {
 
   return (
     <div className="mx-auto w-full max-w-[80rem]">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="kicker" style={{ color: "var(--accent)" }}>
-            Your places
-          </p>
-          <h2 className="font-serif-d text-4xl sm:text-5xl font-black leading-none mt-1">
-            Saved places
-          </h2>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <div className="mb-3 flex flex-wrap gap-2">
           <Button
             className="calendar-btn"
             onClick={() => dispatch(backFromSaved())}
@@ -530,7 +521,14 @@ export default function SavedPlaces() {
               Check another place
             </Button>
           )}
-        </div>
+      </div>
+      <div>
+        <p className="kicker" style={{ color: "var(--accent)" }}>
+          Your places
+        </p>
+        <h2 className="font-serif-d text-4xl sm:text-5xl font-black leading-none mt-1">
+          Saved places
+        </h2>
       </div>
 
       {saved.length === 0 ? (

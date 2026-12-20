@@ -328,7 +328,20 @@ export default async function PairPage({
           <span className="kicker">Vol. 1 — The World Atlas</span>
         </header>
 
-        <h1 className="font-serif-d mt-8 text-4xl font-bold leading-tight sm:text-5xl">
+        <div className="mt-5">
+          <Link
+            href="/"
+            className="inline-block border px-3 py-1.5 text-sm font-semibold"
+            style={{
+              borderColor: "var(--ink)",
+              background: "var(--paper-card)",
+              boxShadow: "2px 2px 0 var(--shadow)",
+            }}
+          >
+            ← Back to Globe At Once
+          </Link>
+        </div>
+        <h1 className="font-serif-d mt-5 text-4xl font-bold leading-tight sm:text-5xl">
           {pair.from.city.name} to {pair.to.city.name} Time Difference
         </h1>
         <p className="mt-3 max-w-3xl text-lg sm:text-xl">
