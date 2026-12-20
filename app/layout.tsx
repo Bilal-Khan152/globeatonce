@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, IBM_Plex_Mono, Archivo } from "next/font/google";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import Providers from "./providers";
-import { SITE_URL } from "@/lib/seo-pairs";
+import { OG_IMAGE, OG_IMAGE_META, SITE_URL } from "@/lib/seo-pairs";
 import "./globals.css";
 
 const serif = Fraunces({
@@ -35,6 +35,14 @@ export const metadata: Metadata = {
     url: SITE_URL,
     type: "website",
     siteName: "Globe At Once",
+    images: [OG_IMAGE_META],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Globe At Once: know their time before you write",
+    description:
+      "One page for the time, date, holidays, working hours and money of any place in the world, so you know their time before you write.",
+    images: [OG_IMAGE],
   },
 };
 

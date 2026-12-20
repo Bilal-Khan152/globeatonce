@@ -14,6 +14,8 @@ import { DAY_NAMES } from "@/lib/data";
 import { HOLIDAYS_BACKUP } from "@/lib/holidays-backup";
 import { refineClockChange } from "@/lib/pro";
 import {
+  OG_IMAGE,
+  OG_IMAGE_META,
   POPULAR_PAIR_SLUGS,
   SITE_URL,
   relatedPairs,
@@ -204,8 +206,15 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title, description, url, type: "website", siteName: "Globe At Once" },
-    twitter: { card: "summary", title, description },
+    openGraph: {
+      title,
+      description,
+      url,
+      type: "website",
+      siteName: "Globe At Once",
+      images: [OG_IMAGE_META],
+    },
+    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE] },
   };
 }
 
