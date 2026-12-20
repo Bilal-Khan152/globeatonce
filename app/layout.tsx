@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, IBM_Plex_Mono, Archivo } from "next/font/google";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
 import Providers from "./providers";
+import { SITE_URL } from "@/lib/seo-pairs";
 import "./globals.css";
 
 const serif = Fraunces({
@@ -22,9 +23,19 @@ const sans = Archivo({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Globe At Once — know their time before you write",
   description:
     "Pick a country and city. See the local time, date, holidays and clock changes there at a glance.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "Globe At Once — know their time before you write",
+    description:
+      "Pick a country and city. See the local time, date, holidays and clock changes there at a glance.",
+    url: SITE_URL,
+    type: "website",
+    siteName: "Globe At Once",
+  },
 };
 
 // Runs before first paint: saved theme choice wins, else the visitor's
