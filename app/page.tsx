@@ -75,8 +75,8 @@ export default function Home() {
 
   const compact = place.phase !== "entry";
   return (
-    <main className="min-h-screen px-4 py-6 sm:px-8">
-      <header className="mx-auto max-w-[80rem]">
+    <main className="min-h-screen px-4 py-5 sm:px-8">
+      <header className="mx-auto max-w-[80rem] border-b-2 pb-4" style={{ borderColor: "var(--ink)" }}>
         <div className="flex items-center justify-end gap-3 pb-2 sm:justify-between">
           <span className="kicker hidden sm:block">Est. for people who work across clocks</span>
           <div className="flex items-center gap-4">
@@ -84,12 +84,12 @@ export default function Home() {
             <button
               type="button"
               onClick={() => dispatch(showSaved())}
-              className="font-mono-d cursor-pointer select-none whitespace-nowrap border-[1.5px] px-3 py-2 text-xs font-bold uppercase tracking-widest transition-colors duration-150 ease-out"
+              className="font-mono-d cursor-pointer select-none whitespace-nowrap border px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition-colors duration-150 ease-out"
               style={{
                 borderColor: "var(--ink)",
                 background: "var(--paper-card)",
                 color: "var(--accent)",
-                boxShadow: "3px 3px 0 var(--shadow)",
+                boxShadow: "2px 2px 0 var(--shadow)",
               }}
             >
               Saved places{savedCount > 0 ? ` (${savedCount})` : ""}
@@ -103,10 +103,10 @@ export default function Home() {
           onClick={() => dispatch(backToEntry())}
           aria-label="Globe At Once — back to start"
           title="Back to start"
-          className={`${compact ? "mt-2" : "mt-4"} flex cursor-pointer items-center gap-4 text-left sm:gap-5`}
+          className={`${compact ? "mt-3" : "mt-4"} flex cursor-pointer items-center gap-3 text-left sm:gap-4`}
         >
           <div
-            className={`relative shrink-0 overflow-hidden rounded-full ${compact ? "h-12 w-12" : "h-20 w-20 sm:h-24 sm:w-24"}`}
+            className={`relative shrink-0 overflow-hidden rounded-full ${compact ? "h-10 w-10" : "h-20 w-20 sm:h-24 sm:w-24"}`}
             style={{ boxShadow: "0 0 0 1px var(--rule)" }}
             aria-hidden="true"
           >
@@ -117,7 +117,7 @@ export default function Home() {
             <div className="logo-globe-shade" aria-hidden="true" />
           </div>
           <div>
-            <h1 className={`font-serif-d font-black leading-none tracking-tight ${compact ? "text-3xl" : "text-5xl sm:text-7xl"}`}>
+            <h1 className={`font-serif-d font-bold leading-none tracking-tight ${compact ? "text-[28px]" : "text-5xl sm:text-7xl"}`}>
               Globe<span style={{ color: "var(--accent)" }}> At Once</span>
             </h1>
             {!compact && (
@@ -127,10 +127,9 @@ export default function Home() {
             )}
           </div>
         </button>
-        <div className={`rule-double ${compact ? "mt-3" : "mt-4"}`} />
       </header>
 
-      <div className={compact ? "mt-4" : "mt-7"}>
+      <div className={compact ? "mt-5" : "mt-7"}>
         {place.phase === "entry" && (
           <>
             <p className="mx-auto max-w-xl text-center mb-5">
@@ -156,7 +155,7 @@ export default function Home() {
       </div>
 
       <footer className="mx-auto max-w-[80rem] mt-8">
-        <div className="rule-double pt-3 flex flex-wrap justify-between gap-2">
+        <div className="flex flex-wrap justify-between gap-2 border-t pt-3" style={{ borderColor: "var(--rule)" }}>
           <span className="kicker">Times: IANA zone data in your browser</span>
           <span className="kicker">Holidays: Nager.Date</span>
           <span className="kicker">Country facts: built-in almanac</span>

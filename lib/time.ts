@@ -198,6 +198,8 @@ export function zonedTimeToUtc(
 export interface OverlapSlot {
   startUtc: Date;
   overlap: boolean;
+  /** exactly one side inside working hours (mockup legend shading) */
+  oneSide: boolean;
 }
 
 /**
@@ -227,7 +229,7 @@ export function overlapStrip(
       !tWeekend.includes(t.weekday) && t.hour >= tStart && t.hour < tEnd;
     const vOk =
       !vWeekend.includes(v.weekday) && v.hour >= vStart && v.hour < vEnd;
-    slots.push({ startUtc: utc, overlap: tOk && vOk });
+    slots.push({ startUtc: utc, overlap: tOk && vOk, oneSide: tOk !== vOk });
   }
   return slots;
 }

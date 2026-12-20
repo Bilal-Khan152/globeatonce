@@ -108,8 +108,9 @@ function CalendarChoices({
   onIcs: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 mt-3">
-      <span className="kicker">{label}</span>
+    <div className="flex flex-col items-start gap-2">
+      <span className="kicker opacity-70">{label}</span>
+      <div className="flex flex-wrap items-center gap-2">
       <Button size="small" className="calendar-btn" href={links.google} target="_blank" rel="noreferrer">
         Google Calendar
       </Button>
@@ -119,6 +120,7 @@ function CalendarChoices({
       <Button size="small" className="calendar-btn" onClick={onIcs}>
         .ics file
       </Button>
+      </div>
     </div>
   );
 }
@@ -407,15 +409,15 @@ export default function Results() {
           <p className="kicker" style={{ color: "var(--accent)" }}>
             The page for {place.label ? `${place.label} — ` : ""}{place.cityName}
           </p>
-          <h2 className="font-serif-d text-3xl sm:text-4xl font-black leading-none mt-1">
+          <h2 className="font-serif-d text-4xl font-bold leading-tight mt-1">
             {place.cityName}, {place.countryName}
           </h2>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type={placeSaved ? "primary" : "default"} onClick={toggleSave}>
+          <Button className="btn-almanac" type={placeSaved ? "primary" : "default"} onClick={toggleSave}>
             {placeSaved ? "Saved ✓" : "Save this place"}
           </Button>
-          <Button onClick={copyLink}>{copied ? "Link copied ✓" : "Copy link"}</Button>
+          <Button className="btn-almanac" onClick={copyLink}>{copied ? "Link copied ✓" : "Copy link"}</Button>
           {place.resultsFromCompare ? (
             <>
               <Button
@@ -424,63 +426,67 @@ export default function Results() {
               >
                 ← Back to comparison
               </Button>
-              <Button onClick={() => dispatch(backToEntry())}>
+              <Button className="btn-almanac" onClick={() => dispatch(backToEntry())}>
                 Check another place
               </Button>
             </>
           ) : (
-            <Button onClick={() => dispatch(backToEntry())}>← Check another place</Button>
+            <Button className="btn-almanac" onClick={() => dispatch(backToEntry())}>← Check another place</Button>
           )}
         </div>
       </div>
 
       {/* compact summary: the main answers first, no scrolling */}
-      <section className="card stub mt-4 p-4 sm:p-5">
+      <section className="card mt-5 p-6">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <Image
             src={flagUrl}
             alt={`Flag of ${place.countryName}`}
-            width={72}
-            height={54}
-            className="border-[1.5px] object-cover"
-            style={{ width: 72, height: "auto", borderColor: "var(--ink)" }}
+            width={64}
+            height={44}
+            className="border object-cover"
+            style={{ width: 64, height: 44, borderColor: "var(--ink)" }}
             unoptimized
           />
           <div className="min-w-[200px]">
             <p className="kicker">Local time now — {formatOffset(offsetMinutes(place.tz, now))}</p>
-            <p className="font-mono-d text-4xl sm:text-5xl font-bold leading-none mt-1">
+            <p className="font-mono-d text-4xl sm:text-5xl font-bold leading-none tracking-tight mt-1 tabular-nums">
               {formatClock(place.tz, now, hourCycle)}
             </p>
-            <p className="font-serif-d italic mt-1">{formatDateLine(place.tz, now)}</p>
+            <p className="mt-1 opacity-80">{formatDateLine(place.tz, now)}</p>
           </div>
-          <div className="sm:ml-auto sm:text-right">
-            <p
-              className="font-serif-d text-2xl sm:text-3xl font-black leading-none"
-              style={{ color: status === "Working" ? "var(--ok)" : "var(--accent)" }}
+          <div className="flex flex-col items-start gap-1 sm:ml-auto sm:items-end">
+            <span
+              className="kicker inline-flex items-center border px-2 py-1"
+              style={{
+                borderColor: "var(--box-border)",
+                background: status === "Working" ? "var(--accent-soft)" : "transparent",
+                color: status === "Working" ? "var(--ok)" : "var(--accent)",
+              }}
             >
               {status}
               {todayHoliday ? " — holiday" : ""}
-            </p>
-            <p className="font-mono-d mt-1">{formatGap(gap)}</p>
-            <p className="text-sm opacity-70">
+            </span>
+            <p className="text-lg font-semibold leading-snug">{formatGap(gap)}</p>
+            <p className="font-mono-d text-sm opacity-70 tabular-nums">
               your clock{yourPlace.place ? ` in ${yourPlace.place.cityName}` : ""}:{" "}
               {formatClock(visitorTz, now, hourCycle)}
             </p>
           </div>
         </div>
         <div
-          className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-dashed pt-3 text-sm"
+          className="mt-5 grid gap-4 border-t pt-4 md:grid-cols-3"
           style={{ borderColor: "var(--rule)" }}
         >
-          <span>
-            <span className="kicker" style={{ color: "var(--accent)" }}>Best call today&nbsp;</span>
-            <strong className="font-mono-d">
+          <div>
+            <p className="kicker opacity-70">Best call today</p>
+            <p className="mt-1">
               {bestWindow ?? (status === "Weekend" ? "Weekend there — no overlap" : "No overlap today")}
-            </strong>
-          </span>
-          <span>
-            <span className="kicker" style={{ color: "var(--accent)" }}>Next holiday&nbsp;</span>
-            <strong>
+            </p>
+          </div>
+          <div>
+            <p className="kicker opacity-70">Next holiday</p>
+            <p className="mt-1 tabular-nums">
               {holidays === null
                 ? "…"
                 : holidayError
@@ -488,29 +494,31 @@ export default function Results() {
                   : nextHoliday
                     ? `${nextHoliday.name}, ${nextHoliday.date}`
                     : "None listed"}
-            </strong>
-          </span>
-          <span>
-            <span className="kicker" style={{ color: "var(--accent)" }}>Clock change&nbsp;</span>
-            <strong>
+            </p>
+          </div>
+          <div>
+            <p className="kicker opacity-70">Clock change</p>
+            <p className="mt-1 tabular-nums">
               {change
-                ? change.date.toLocaleDateString("en-GB", {
+                ? `${change.date.toLocaleDateString("en-GB", {
                     day: "numeric",
                     month: "short",
                     year: "numeric",
-                  })
+                  })} (${formatOffset(change.beforeOffset)} to ${formatOffset(change.afterOffset)})`
                 : "None in 12 months"}
-            </strong>
-          </span>
+            </p>
+          </div>
         </div>
       </section>
 
-      {/* dashboard grid: answers packed tight, best-call strip wide */}
-      <div className="mt-4 grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {/* balanced almanac grid (Bilal's variant 1): equal 01/02/03 row,
+          wide 04, 7+5 almanac/future row, dashed share strip */}
+      <div className="mt-5 flex flex-col gap-5">
+        <div className="grid items-stretch gap-5 lg:grid-cols-3">
         {/* working week */}
-        <section className="card order-1 p-4">
+        <section className="card flex h-full flex-col p-6">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 01 — The working week</p>
-          <h3 className="font-serif-d text-xl font-black mt-1">When they work, when they rest</h3>
+          <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">When they work, when they rest</h3>
           <p className="mt-3">
             Weekend:{" "}
             <strong>{weekend.map((d) => DAY_NAMES[d]).join(" & ") || "—"}</strong>
@@ -534,7 +542,8 @@ export default function Results() {
             />
             
           </div>
-          <div className="flex gap-1 mt-3" aria-hidden>
+          <div className="h-4" />
+          <div className="mt-auto grid grid-cols-7 gap-1 border-t pt-3 [margin-top:auto]" style={{ borderColor: "var(--rule)" }} aria-hidden>
             {DAY_NAMES.map((d, i) => (
               <div
                 key={d}
@@ -552,9 +561,9 @@ export default function Results() {
         </section>
 
         {/* clock change */}
-        <section className="card order-3 p-4">
+        <section className="card flex h-full flex-col p-6">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 02 — The moving clock</p>
-          <h3 className="font-serif-d text-xl font-black mt-1">Next clock change</h3>
+          <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">Next clock change</h3>
           {change ? (
             <>
               <p className="mt-3">
@@ -576,6 +585,8 @@ export default function Results() {
                 <strong>{changeGap === null ? "—" : formatGap(changeGap)}</strong>. Recurring
                 calls shift with it.
               </p>
+              <div className="h-4" />
+              <div className="mt-auto border-t pt-3" style={{ borderColor: "var(--rule)" }}>
               <CalendarChoices
                 label="Add to calendar"
                 links={clockChangeCalendarLinks({
@@ -594,6 +605,7 @@ export default function Results() {
                   )
                 }
               />
+              </div>
             </>
           ) : (
             <p className="mt-3">
@@ -605,9 +617,9 @@ export default function Results() {
         </section>
 
         {/* holidays */}
-        <section className="card order-2 p-4">
+        <section className="card flex h-full flex-col p-6">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 03 — Days off</p>
-          <h3 className="font-serif-d text-xl font-black mt-1">Public holidays</h3>
+          <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">Public holidays</h3>
           {holidayError ? (
             <p className="mt-3">
               Holiday data is not available for {place.countryName} yet. This is on our list to
@@ -636,7 +648,7 @@ export default function Results() {
                     countryName: place.countryName,
                   });
                   return (
-                    <li key={h.date} className="flex items-center justify-between gap-3 border-b border-dashed pb-2" style={{ borderColor: "var(--rule)" }}>
+                    <li key={h.date} className="flex items-center justify-between gap-3 border-b pb-2" style={{ borderColor: "var(--rule)" }}>
                       <span>
                         <strong>{h.name}</strong>
                         <span className="opacity-60"> — {h.date}</span>
@@ -697,10 +709,12 @@ export default function Results() {
                 })}
                 {upcoming.length === 0 && <li>No more listed holidays coming up.</li>}
               </ul>
+              <div className="h-4" />
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: "var(--rule)" }}>
               {upcomingAll.length > 3 && (
                 <Button
                   size="small"
-                  className="calendar-btn mt-3"
+                  className="calendar-btn"
                   onClick={() => setShowAllHolidays((v) => !v)}
                 >
                   {showAllHolidays
@@ -709,11 +723,11 @@ export default function Results() {
                 </Button>
               )}
               {nextLongWeekend && (
-                <p className="mt-3 text-sm">
-                  Next long weekend there: {nextLongWeekend.dayCount} days,{" "}
-                  {nextLongWeekend.startDate} → {nextLongWeekend.endDate}.
+                <p className="text-sm opacity-80">
+                  Long weekend: {nextLongWeekend.startDate} → {nextLongWeekend.endDate} ({nextLongWeekend.dayCount} days)
                 </p>
               )}
+              </div>
               <p className="mt-2 text-xs opacity-60">
                 Source:{" "}
                 {holidaySource === "google"
@@ -724,13 +738,26 @@ export default function Results() {
           )}
         </section>
 
+        </div>
         {/* best time to call */}
-        <section className="card order-4 p-4 md:col-span-2 xl:col-span-3">
-          <p className="kicker" style={{ color: "var(--accent)" }}>№ 04 — Meeting ground</p>
-          <h3 className="font-serif-d text-xl font-black mt-1">Best time to call</h3>
-          <p className="mt-2 text-sm">
-            Today in {place.cityName}. Filled blocks: working hours on both sides.
-          </p>
+        <section className="card p-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="kicker" style={{ color: "var(--accent)" }}>№ 04 — Meeting ground</p>
+              <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">Best time to call</h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-sm opacity-80">
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-block h-3 w-3 border" style={{ background: "var(--accent)", borderColor: "var(--ink)" }} />
+                Working hours overlap
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-block h-3 w-3 border" style={{ background: "var(--accent-soft)", borderColor: "var(--ink)" }} />
+                One side active
+              </span>
+            </div>
+          </div>
+          <p className="mt-2 text-sm opacity-80">Today in {place.cityName}, half hour by half hour.</p>
           <div className="flex flex-wrap gap-[2px] mt-3">
             {strip.map((s, i) => (
               <div
@@ -738,9 +765,9 @@ export default function Results() {
                 title={formatShort(place.tz, s.startUtc, hourCycle)}
                 style={{
                   flex: "1 1 0",
-                  minWidth: 6,
-                  height: 22,
-                  background: s.overlap ? "var(--accent)" : "transparent",
+                  minWidth: 0,
+                  height: 28,
+                  background: s.overlap ? "var(--accent)" : s.oneSide ? "var(--accent-soft)" : "transparent",
                   border: "1px solid var(--box-border)",
                 }}
               />
@@ -767,12 +794,14 @@ export default function Results() {
           )}
         </section>
 
+        <div className="grid items-stretch gap-5 lg:grid-cols-12">
         {/* country extras */}
-        <section className="card-dashed order-5 p-4">
+        <section className="card-dashed flex h-full flex-col p-6 lg:col-span-7">
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 05 — Almanac entry</p>
-          <h3 className="font-serif-d text-xl font-black mt-1">{place.countryName}, in brief</h3>
+          <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">{place.countryName}, in brief</h3>
+          <div className="mt-4 grid gap-6 border-t pt-4 md:grid-cols-2" style={{ borderColor: "var(--rule)" }}>
           {extras ? (
-            <dl className="mt-3 grid grid-cols-2 items-start gap-x-5 gap-y-3">
+            <dl className="grid grid-cols-2 items-start gap-x-5 gap-y-4">
               <div>
                 <dt className="kicker opacity-60">Capital</dt>
                 <dd className="mt-0.5 font-semibold leading-snug">{extras.capital}</dd>
@@ -798,10 +827,7 @@ export default function Results() {
             <p className="mt-3">No almanac entry for this country yet.</p>
           )}
           {extras && selectedCurrency && visitorCurrency && (
-            <div
-              className="mt-4 pt-3 border-t border-dashed"
-              style={{ borderColor: "var(--rule)" }}
-            >
+            <div className="md:border-l md:pl-6" style={{ borderColor: "var(--rule)" }}>
               <p className="kicker" style={{ color: "var(--accent)" }}>
                 In your money — {visitorCurrency}
               </p>
@@ -856,24 +882,15 @@ export default function Results() {
               )}
             </div>
           )}
-          <p className="mt-2 text-xs opacity-60">Built-in almanac data.</p>
+          </div>
+          <p className="mt-3 text-xs opacity-60">Built-in almanac data.</p>
         </section>
 
-        {/* share preview */}
-        <section className="card-dashed order-7 p-4 md:col-span-2 xl:col-span-3">
-          <p className="kicker" style={{ color: "var(--accent)" }}>№ 06 — Share it</p>
-          <h3 className="font-serif-d text-xl font-black mt-1">Share-page preview</h3>
-          <p className="mt-2 font-serif-d italic leading-snug">“{sharePreview}”</p>
-          <Button className="mt-3" type="primary" onClick={copyLink}>
-            {copied ? "Link copied ✓" : "Copy link to this page"}
-          </Button>
-        </section>
-
-      {/* future date — secondary, shares the last row with share */}
-      <section className="card order-6 p-4 md:col-span-2 xl:col-span-2">
-          <p className="kicker" style={{ color: "var(--accent)" }}>№ 07 — A date ahead</p>
-          <h3 className="font-serif-d text-xl font-black mt-1">Check a future date</h3>
-          <div className="grid gap-x-10 gap-y-3 mt-3 sm:grid-cols-[auto_1fr]">
+        {/* future date */}
+        <section className="card flex h-full flex-col p-6 lg:col-span-5">
+          <p className="kicker" style={{ color: "var(--accent)" }}>№ 06 — A date ahead</p>
+          <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">Check a future date</h3>
+          <div className="mt-4 flex flex-col gap-4">
           <div>
             <label className="kicker block mb-2" htmlFor="future-date">Date</label>
             <DatePicker autoComplete="off" name="future-date-picker"
@@ -889,7 +906,7 @@ export default function Results() {
             />
           </div>
           {future && (
-            <div className="space-y-1">
+            <div className="space-y-1 border-t pt-3" style={{ borderColor: "var(--rule)" }}>
               <p>
                 <strong>
                   {DAY_NAMES[future.weekday]}, {future.dateStr}
@@ -928,7 +945,19 @@ export default function Results() {
             </div>
           )}
           </div>
-      </section>
+        </section>
+        </div>
+        {/* share preview */}
+        <section className="card-dashed flex flex-wrap items-center justify-between gap-4 p-6">
+          <div>
+          <p className="kicker opacity-70">№ 07 — Share it</p>
+          <p className="mt-1 max-w-prose font-serif-d italic leading-snug">“{sharePreview}”</p>
+        </div>
+        <Button className="btn-almanac" type="primary" onClick={copyLink}>
+            {copied ? "Link copied ✓" : "Copy link to this page"}
+          </Button>
+        </section>
+
       </div>
 
       <p className="mt-4 text-center text-xs opacity-70">

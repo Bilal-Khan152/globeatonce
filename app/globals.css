@@ -56,12 +56,14 @@ input[type="checkbox"] {
 /* index-card / ticket-stub panel */
 .card {
   background: var(--paper-card);
-  border: 1.5px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--shadow);
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 3px 3px 0 var(--shadow);
   position: relative;
 }
 .card-dashed {
-  border: 1.5px dashed var(--box-border);
+  border: 1px dashed var(--box-border);
+  border-radius: 2px;
   background: var(--paper-card);
 }
 /* punched holes on the left edge, like a stub torn from a pad */
@@ -76,9 +78,30 @@ input[type="checkbox"] {
 }
 .kicker {
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.18em;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
+}
+/* mockup action buttons: white, ink border, 2px hard shadow */
+.btn-almanac.ant-btn {
+  background: var(--paper-card);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 2px 2px 0 var(--shadow);
+  font-weight: 600;
+}
+.btn-almanac.ant-btn:hover {
+  color: var(--accent) !important;
+  border-color: var(--ink) !important;
+}
+.btn-almanac.ant-btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-almanac.ant-btn-primary:hover {
+  color: #fff !important;
 }
 
 /* masthead logo: a real spinning globe — the circle never moves or squashes;
