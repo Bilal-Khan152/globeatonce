@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Select, Input, Button } from "antd";
+import { Select, Button } from "antd";
 import { useDispatch } from "react-redux";
 import { COUNTRIES, findCountry } from "@/lib/data";
 import { setPlaces, AppDispatch } from "@/lib/store";
@@ -12,14 +12,13 @@ interface Row {
   id: number;
   countryCode: string;
   cityName: string;
-  label: string;
 }
 
 export default function EntryForm() {
   const dispatch = useDispatch<AppDispatch>();
   const nextId = useRef(1);
   const [rows, setRows] = useState<Row[]>([
-    { id: 0, countryCode: "", cityName: "", label: "" },
+    { id: 0, countryCode: "", cityName: "" },
   ]);
   const [touched, setTouched] = useState(false);
 
@@ -40,7 +39,7 @@ export default function EntryForm() {
     if (rows.length >= MAX_PLACES) return;
     setRows((rs) => [
       ...rs,
-      { id: nextId.current++, countryCode: "", cityName: "", label: "" },
+      { id: nextId.current++, countryCode: "", cityName: "" },
     ]);
   };
 
@@ -55,7 +54,7 @@ export default function EntryForm() {
       const city = country?.cities.find((x) => x.name === row.cityName);
       if (!country || !city) return;
       places.push({
-        label: row.label.trim(),
+        label: "",
         countryCode: country.code,
         countryName: country.name,
         cityName: city.name,
@@ -67,7 +66,7 @@ export default function EntryForm() {
     // Exact duplicates collapse — one unique place keeps the single flow.
     const seen = new Set<string>();
     const unique = places.filter((p) => {
-      const key = `${p.countryCode}|${p.cityName}|${p.label.toLowerCase()}`;
+      const key = `${p.countryCode}|${p.cityName}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -172,22 +171,6 @@ export default function EntryForm() {
                   )}
                 </div>
 
-                <div>
-                  <label
-                    className="kicker block mb-2"
-                    htmlFor={`entry-label-${row.id}`}
-                  >
-                    Name — optional, just a label
-                  </label>
-                  <Input
-                    autoComplete="off"
-                    name="place-label"
-                    id={`entry-label-${row.id}`}
-                    placeholder="e.g. Sara in London — only you see this"
-                    value={row.label}
-                    onChange={(e) => patchRow(row.id, { label: e.target.value })}
-                  />
-                </div>
               </div>
             );
           })}

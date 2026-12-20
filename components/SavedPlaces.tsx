@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button, Select } from "antd";
+import { Button, Input, Select } from "antd";
 import { useDispatch, useSelector } from "react-redux";
 import { COUNTRIES, findCountry } from "@/lib/data";
 import {
@@ -11,6 +11,7 @@ import {
   explainOverlap,
   fetchHolidays,
   loadSaved,
+  savedId,
   multiOverlapStrip,
   overlapRangesUtc,
   persistSaved,
@@ -171,6 +172,8 @@ export default function SavedPlaces() {
   // Hand-set group-call hours, keyed by place id (visitor: "__you|<tz>").
   // No entry = defaults: place's hours, Off on its weekend/holiday today.
   const [hoursEdit, setHoursEdit] = useState<Record<string, HoursState>>({});
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState("");
 
   // Your place anchors the group day and every gap on this screen.
   const yourPlace = useSelector((s: RootState) => s.yourPlace);
@@ -252,6 +255,26 @@ export default function SavedPlaces() {
     setHoursEdit((prev) => {
       const { [id]: _gone, ...rest } = prev;
       return rest;
+    });
+  };
+
+  // Optional name for a saved place — set here, where it helps, not at entry.
+  const renamePlace = (id: string) => {
+    const label = renameText.trim().slice(0, 80);
+    const target = saved.find((p) => p.id === id);
+    setRenamingId(null);
+    if (!target || label === target.label) return;
+    const renamed = { ...target, label, id: savedId({ ...target, label }) };
+    const next = saved
+      .filter((p) => p.id === id || p.id !== renamed.id)
+      .map((p) => (p.id === id ? renamed : p));
+    setSaved(next);
+    persistSaved(next);
+    setGroupIds((ids) => ids.map((x) => (x === id ? renamed.id : x)));
+    setHoursEdit((prev) => {
+      if (!prev[id]) return prev;
+      const { [id]: moved, ...rest } = prev;
+      return { ...rest, [renamed.id]: moved };
     });
   };
 
@@ -584,6 +607,37 @@ export default function SavedPlaces() {
                   />
                   <span className="kicker">In group call</span>
                 </label>
+                {renamingId === p.id ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Input
+                      autoComplete="off"
+                      name="saved-place-name"
+                      placeholder="Name — e.g. Sara"
+                      value={renameText}
+                      maxLength={80}
+                      onChange={(e) => setRenameText(e.target.value)}
+                      onPressEnter={() => renamePlace(p.id)}
+                      style={{ width: 200 }}
+                    />
+                    <Button size="small" type="primary" onClick={() => renamePlace(p.id)}>
+                      Save name
+                    </Button>
+                    <Button size="small" onClick={() => setRenamingId(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    size="small"
+                    className="calendar-btn mt-3"
+                    onClick={() => {
+                      setRenamingId(p.id);
+                      setRenameText(p.label);
+                    }}
+                  >
+                    {p.label ? "Rename" : "Add a name"}
+                  </Button>
+                )}
               </section>
             );
           })}

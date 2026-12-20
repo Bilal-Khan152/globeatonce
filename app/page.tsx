@@ -73,6 +73,7 @@ export default function Home() {
     }
   }, [place.phase, dispatch]);
 
+  const compact = place.phase !== "entry";
   return (
     <main className="min-h-screen px-4 py-6 sm:px-8">
       <header className="mx-auto max-w-5xl">
@@ -102,10 +103,10 @@ export default function Home() {
           onClick={() => dispatch(backToEntry())}
           aria-label="Globe At Once — back to start"
           title="Back to start"
-          className="mt-4 flex cursor-pointer items-center gap-4 text-left sm:gap-5"
+          className={`${compact ? "mt-2" : "mt-4"} flex cursor-pointer items-center gap-4 text-left sm:gap-5`}
         >
           <div
-            className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full sm:h-24 sm:w-24"
+            className={`relative shrink-0 overflow-hidden rounded-full ${compact ? "h-12 w-12" : "h-20 w-20 sm:h-24 sm:w-24"}`}
             style={{ boxShadow: "0 0 0 1px var(--rule)" }}
             aria-hidden="true"
           >
@@ -116,18 +117,20 @@ export default function Home() {
             <div className="logo-globe-shade" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="font-serif-d font-black leading-none text-5xl sm:text-7xl tracking-tight">
+            <h1 className={`font-serif-d font-black leading-none tracking-tight ${compact ? "text-3xl" : "text-5xl sm:text-7xl"}`}>
               Globe<span style={{ color: "var(--accent)" }}> At Once</span>
             </h1>
-            <p className="font-serif-d italic text-lg sm:text-xl mt-2">
-              Before you message them, know their time.
-            </p>
+            {!compact && (
+              <p className="font-serif-d italic text-lg sm:text-xl mt-2">
+                Before you message them, know their time.
+              </p>
+            )}
           </div>
         </button>
-        <div className="rule-double mt-4" />
+        <div className={`rule-double ${compact ? "mt-3" : "mt-4"}`} />
       </header>
 
-      <div className="mt-7">
+      <div className={compact ? "mt-4" : "mt-7"}>
         {place.phase === "entry" && (
           <>
             <p className="mx-auto max-w-xl text-center mb-5">

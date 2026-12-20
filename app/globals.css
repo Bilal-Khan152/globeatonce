@@ -478,3 +478,8 @@ input[type="checkbox"] {
   font-family: var(--font-mono), monospace;
   color: var(--accent) !important;
 }
+
+/* compact hour selects on the results dashboard */
+.compact-select .ant-select-selector {
+  min-height: 40px;
+}
