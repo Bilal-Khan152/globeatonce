@@ -21,7 +21,6 @@ import {
 import {
   AppDispatch,
   RootState,
-  backToEntry,
   initYourPlace,
   setPlace,
   setPlaces,
@@ -80,11 +79,10 @@ export default function Home() {
     <main className="min-h-screen px-4 py-5 sm:px-8">
       <header className="mx-auto max-w-[80rem] border-b-2 pb-3" style={{ borderColor: "var(--ink)" }}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <button
-            type="button"
-            onClick={() => dispatch(backToEntry())}
-            aria-label="Globe At Once, back to start"
-            title="Back to start"
+          <Link
+            href="/"
+            aria-label="Globe At Once home"
+            title="Home"
             className="flex cursor-pointer items-center gap-3 text-left"
           >
             <span
@@ -101,7 +99,7 @@ export default function Home() {
             <span className="font-serif-d text-3xl font-bold leading-none tracking-tight">
               Globe<span style={{ color: "var(--accent)" }}> At Once</span>
             </span>
-          </button>
+          </Link>
           <span className="kicker hidden xl:block">Vol. 1 · The World Atlas</span>
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <Link
@@ -114,7 +112,7 @@ export default function Home() {
                 boxShadow: "2px 2px 0 var(--shadow)",
               }}
             >
-              About
+              Home
             </Link>
             <button
               type="button"
@@ -184,7 +182,7 @@ export default function Home() {
           <span className="kicker">Globe At Once</span>
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link href="/" className="kicker underline">
-              About
+              Home
             </Link>
             <Link href="/privacy" className="kicker underline">
               Privacy
