@@ -80,18 +80,6 @@ Never fake data. This is the most important rule in this project.
   your pull request.
 - An honest empty state is always better than a made up answer.
 
-## Copy rules
-
-Words on the website follow two simple rules:
-
-- No em dashes in text that users see. Use a comma, a colon, or a full
-  stop instead.
-- Do not use the word "tool" in text that users see. Say what the page
-  does instead.
-
-Keep labels short and to the point. The user should understand without
-an extra explanation of how it works inside.
-
 ## Questions
 
 If you are stuck, open an issue and ask. Simple English is fine here.
