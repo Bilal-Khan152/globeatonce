@@ -224,9 +224,12 @@ export interface HolidayResult {
 }
 
 /**
- * Holidays for a country: Nager.Date (current + next year merged) for most,
- * the embedded Google-calendar backup for the 10 countries Nager leaves
- * empty. Same paths the results page has always used.
+ * Holidays for a country: Nager.Date (previous + current + next year
+ * merged, so a place whose local year differs from the viewer's is still
+ * covered) for most, the embedded Google-calendar backup for the 10
+ * countries Nager leaves empty. The full merged set stays available for
+ * future-date and group-call checks; display lists filter it through
+ * displayHolidays below.
  */
 export async function fetchHolidays(
   countryCode: string,
@@ -242,7 +245,7 @@ export async function fetchHolidays(
     };
   }
   const year = new Date().getFullYear();
-  const years = [year, year + 1];
+  const years = [year - 1, year, year + 1];
   const lists = await Promise.all(
     years.map(async (y) => {
       try {
@@ -270,6 +273,29 @@ export async function fetchHolidays(
     coveredYears,
     error: coveredYears.length === 0,
   };
+}
+
+/**
+ * Display rule for holiday lists (Bilal, 2026-12-20): show only the
+ * remaining holidays of the current year; if none remain, show the
+ * complete holidays of next year instead. `todayStr` is today in the
+ * place's own time zone (YYYY-MM-DD); a holiday today counts as
+ * remaining. Display only — the underlying data keeps every year for
+ * future-date and group-call checks. No data for either year (e.g. a
+ * backup country whose next year is not published yet) returns an
+ * empty list, never invented dates.
+ */
+export function displayHolidays(
+  holidays: Holiday[],
+  todayStr: string,
+): Holiday[] {
+  const year = todayStr.slice(0, 4);
+  const remaining = holidays.filter(
+    (h) => h.date >= todayStr && h.date.startsWith(`${year}-`),
+  );
+  if (remaining.length > 0) return remaining;
+  const nextYear = String(Number(year) + 1);
+  return holidays.filter((h) => h.date.startsWith(`${nextYear}-`));
 }
 
 // ------------------------------------------------------------ share link ---

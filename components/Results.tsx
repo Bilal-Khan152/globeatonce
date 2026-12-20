@@ -43,6 +43,7 @@ import {
   buildHolidayIcs,
   clockChangeCalendarLinks,
   buildShareSearch,
+  displayHolidays,
   downloadIcs,
   fetchHolidays,
   futureCheck,
@@ -87,11 +88,13 @@ function formatMoney(x: number): string {
   });
 }
 
-function daysUntil(dateStr: string, now: Date): number {
+/** Whole days from the place's local today (YYYY-MM-DD) to a date. */
+function daysUntil(dateStr: string, todayStr: string): number {
   const [y, m, d] = dateStr.split("-").map(Number);
-  const target = Date.UTC(y, m - 1, d);
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return Math.round((target - today) / 86400000);
+  const [ty, tm, td] = todayStr.split("-").map(Number);
+  return Math.round(
+    (Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000,
+  );
 }
 
 /**
@@ -230,11 +233,13 @@ export default function Results() {
 
   useEffect(() => {
     let alive = true;
-    // Holidays: Nager.Date current + next year merged, or the embedded
-    // Google-calendar backup for the 10 countries Nager leaves empty.
-    // Shared with the saved-places screen via lib/pro.
+    // Holidays: Nager.Date previous + current + next year merged, or the
+    // embedded Google-calendar backup for the 10 countries Nager leaves
+    // empty. Shared with the saved-places screen via lib/pro. The list
+    // shown is filtered by displayHolidays; the full set stays for the
+    // future-date check.
     const year = new Date().getFullYear();
-    const years = [year, year + 1];
+    const years = [year - 1, year, year + 1];
     const fetchList = async <T,>(url: string): Promise<T[] | null> => {
       try {
         const r = await fetch(url);
@@ -329,9 +334,9 @@ export default function Results() {
     return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
   })();
   const todayHoliday = holidays?.find((h) => h.date === todayStr);
-  const upcomingAll = (holidays ?? []).filter(
-    (h) => daysUntil(h.date, now) >= 0,
-  );
+  // Display rule: remaining holidays of this year (place's local year),
+  // or the complete next year when none remain.
+  const upcomingAll = displayHolidays(holidays ?? [], todayStr);
   const upcoming = showAllHolidays ? upcomingAll : upcomingAll.slice(0, 3);
   const nextHoliday = upcomingAll[0];
   // First overlap window today, in the visitor's clock, for the summary.
@@ -343,7 +348,15 @@ export default function Results() {
     const end = new Date(strip[last].startUtc.getTime() + 30 * 60000);
     return `${formatHM(visitorTz, strip[first].startUtc, hourCycle)}–${formatHM(visitorTz, end, hourCycle)} your time`;
   })();
-  const nextLongWeekend = longWeekends.find((lw) => daysUntil(lw.startDate, now) >= -3);
+  // Same display year as the holiday list above.
+  const displayYear = upcomingAll[0]?.date.slice(0, 4);
+  const nextLongWeekend = displayYear
+    ? longWeekends.find(
+        (lw) =>
+          lw.startDate.startsWith(`${displayYear}-`) &&
+          daysUntil(lw.startDate, todayStr) >= -3,
+      )
+    : undefined;
 
   const sharePreview = (() => {
     const p = zonedParts(place.tz, now);
@@ -655,7 +668,7 @@ export default function Results() {
                       </span>
                       <span className="flex items-center gap-2 whitespace-nowrap">
                         <span className="font-mono-d">
-                          {daysUntil(h.date, now) === 0 ? "today" : `in ${daysUntil(h.date, now)}d`}
+                          {daysUntil(h.date, todayStr) === 0 ? "today" : `in ${daysUntil(h.date, todayStr)}d`}
                         </span>
                         <Dropdown
                           trigger={["click"]}

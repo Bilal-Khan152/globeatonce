@@ -8,6 +8,7 @@ import {
   HolidayResult,
   addSaved,
   buildMultiShareSearch,
+  displayHolidays,
   fetchHolidays,
   isSaved,
   loadSaved,
@@ -212,7 +213,14 @@ export default function Comparison() {
           const todayHoliday = holidayData?.holidays.find(
             (h) => h.date === today,
           );
-          const nextHoliday = holidayData?.holidays.find((h) => h.date > today);
+          // Same display rule as the results list: remaining this year,
+          // else complete next year. (Today's holiday, if any, is shown
+          // separately above this line.)
+          const nextHoliday = holidayData
+            ? displayHolidays(holidayData.holidays, today).find(
+                (h) => h.date > today,
+              )
+            : undefined;
           const change = changes[i];
           const saved = isSaved(savedList, p);
           return (
