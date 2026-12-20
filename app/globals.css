@@ -185,86 +185,53 @@ input[type="checkbox"] {
   line-height: 1.9;
 }
 .orrery {
-  position: relative;
   width: 190px;
   height: 190px;
-  border: 2px solid var(--ink);
-  border-radius: 50%;
-  background: var(--paper-card);
-  box-shadow: 5px 5px 0 var(--shadow);
+  overflow: visible;
 }
-.orrery::before,
-.orrery::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background:
-    linear-gradient(var(--rule), var(--rule)) center / 1px 100% no-repeat,
-    linear-gradient(var(--rule), var(--rule)) center / 100% 1px no-repeat;
+.orrery-shadow { fill: var(--shadow); }
+.orrery-face {
+  fill: var(--paper-card);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.orrery-cross {
+  stroke: var(--rule);
+  stroke-width: 1;
   opacity: 0.7;
 }
-.orrery .ring {
-  position: absolute;
-  inset: 22px;
-  border: 1px dashed var(--box-border);
-  border-radius: 50%;
-  animation: sweep 2.4s linear infinite;
+.orrery-orbit-path {
+  fill: none;
+  stroke: var(--box-border);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
 }
-.orrery .sun {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 22px;
-  height: 22px;
-  margin: -11px;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid var(--ink);
-  z-index: 3;
+.orrery-orbit-path-inner { opacity: 0.55; }
+.orrery-hand line {
+  stroke: var(--ink);
+  stroke-width: 3;
 }
-.orrery .orbit {
-  position: absolute;
-  inset: 22px;
-  animation: sweep 2.4s linear infinite;
-  z-index: 2;
+.orrery-dot {
+  fill: #f5c044;
+  stroke: var(--ink);
+  stroke-width: 2;
 }
-.orrery .orbit i {
-  position: absolute;
-  top: -8px;
-  left: calc(50% - 8px);
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #f5c044;
-  border: 2px solid var(--ink);
+.orrery-dot-inner { fill: var(--ink); }
+.orrery-sun {
+  fill: var(--accent);
+  stroke: var(--ink);
+  stroke-width: 2;
 }
-.orrery .orbit2 {
-  position: absolute;
-  inset: 48px;
-  animation: sweep-rev 1.6s linear infinite;
-  z-index: 2;
+/* rotating groups turn around the shared center (100, 100) */
+.orrery-hand,
+.orrery-spin,
+.orrery-spin-rev {
+  transform-box: view-box;
+  transform-origin: 100px 100px;
 }
-.orrery .orbit2 i {
-  position: absolute;
-  top: -6px;
-  left: calc(50% - 6px);
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-.orrery .hand {
-  position: absolute;
-  left: calc(50% - 1.5px);
-  top: 14px;
-  width: 3px;
-  height: 81px;
-  background: var(--ink);
-  transform-origin: 50% 100%;
-  animation: sweep 6s linear infinite;
-  z-index: 1;
-}
+.orrery-hand { animation: sweep 6s linear infinite; }
+.orrery-spin { animation: sweep 2.4s linear infinite; }
+.orrery-spin-rev { animation: sweep-rev 1.6s linear infinite; }
 @keyframes sweep {
   to { transform: rotate(360deg); }
 }
