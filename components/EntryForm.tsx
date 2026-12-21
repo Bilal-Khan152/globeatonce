@@ -1,9 +1,16 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Select, Button } from "antd";
 import { useDispatch } from "react-redux";
 import { COUNTRIES, findCountry } from "@/lib/data";
+import {
+  RecentPlace,
+  SavedPlace,
+  loadRecent,
+  loadSaved,
+  persistRecent,
+} from "@/lib/pro";
 import { setPlaces, AppDispatch } from "@/lib/store";
 
 const MAX_PLACES = 6;
@@ -21,6 +28,26 @@ export default function EntryForm() {
     { id: 0, countryCode: "", cityName: "" },
   ]);
   const [touched, setTouched] = useState(false);
+  const [recent, setRecent] = useState<RecentPlace[]>([]);
+  const [saved, setSaved] = useState<SavedPlace[]>([]);
+  useEffect(() => {
+    setRecent(loadRecent());
+    setSaved(loadSaved());
+  }, []);
+
+  // One searchable city field across every country, labelled with the
+  // country and time zone so same-name cities stay apart.
+  const citySearchOptions = useMemo(
+    () =>
+      COUNTRIES.flatMap((ct) =>
+        ct.cities.map((ci) => ({
+          value: `${ct.code}|${ci.name}`,
+          label: `${ci.name}, ${ct.name} · ${ci.tz.replace(/_/g, " ")}`,
+          search: `${ci.name} ${ct.name}`.toLowerCase(),
+        })),
+      ),
+    [],
+  );
 
   const countryOptions = useMemo(
     () =>
@@ -71,7 +98,37 @@ export default function EntryForm() {
       seen.add(key);
       return true;
     });
+    persistRecent(unique);
     dispatch(setPlaces(unique));
+  };
+
+  const openPlace = (p: {
+    countryCode: string;
+    countryName: string;
+    cityName: string;
+    tz: string;
+    workStart: number;
+    workEnd: number;
+  }) => {
+    const place = { label: "", ...p };
+    persistRecent([place]);
+    dispatch(setPlaces([place]));
+  };
+
+  const pickFromSearch = (value: string) => {
+    const [code, cityName] = value.split("|");
+    const country = findCountry(code);
+    const city = country?.cities.find((x) => x.name === cityName);
+    if (!country || !city) return;
+    // Fill the first empty row, else the first row. The country-first
+    // path below stays exactly as it was.
+    setRows((rs) => {
+      const idx = rs.findIndex((r) => !r.countryCode || !r.cityName);
+      const at = idx === -1 ? 0 : idx;
+      return rs.map((r, i) =>
+        i === at ? { ...r, countryCode: code, cityName } : r,
+      );
+    });
   };
 
   return (
@@ -85,6 +142,70 @@ export default function EntryForm() {
           <br />
           <em className="font-semibold">One, or up to six.</em>
         </h2>
+
+        {(recent.length > 0 || saved.length > 0) && (
+          <div className="mt-5">
+            {recent.length > 0 && (
+              <>
+                <p className="kicker mb-2 opacity-70">Recent places</p>
+                <ul className="mb-3 flex flex-wrap gap-2">
+                  {recent.map((p) => (
+                    <li key={`${p.countryCode}|${p.cityName}`}>
+                      <button
+                        type="button"
+                        onClick={() => openPlace(p)}
+                        className="cursor-pointer border px-3 py-1.5 text-sm font-semibold"
+                        style={{ borderColor: "var(--ink)", background: "var(--paper-card)", boxShadow: "2px 2px 0 var(--shadow)" }}
+                      >
+                        {p.cityName}, {p.countryName}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {saved.length > 0 && (
+              <>
+                <p className="kicker mb-2 opacity-70">Saved places</p>
+                <ul className="flex flex-wrap gap-2">
+                  {saved.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => openPlace(p)}
+                        className="cursor-pointer border px-3 py-1.5 text-sm font-semibold"
+                        style={{ borderColor: "var(--ink)", background: "var(--paper-card)", boxShadow: "2px 2px 0 var(--shadow)" }}
+                      >
+                        {p.label ? `${p.label}, ` : ""}{p.cityName}, {p.countryName}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+
+        <div className="mt-5">
+          <label className="kicker block mb-2" htmlFor="entry-city-search">
+            Search a city
+          </label>
+          <Select
+            id="entry-city-search"
+            className="w-full"
+            showSearch
+            placeholder="Start typing a city, for example London"
+            value={undefined}
+            options={citySearchOptions}
+            filterOption={(input, opt) =>
+              (opt?.search ?? "").includes(input.toLowerCase())
+            }
+            onChange={pickFromSearch}
+          />
+          <p className="mt-1 text-sm opacity-70">
+            Or pick country first below, the old way still works.
+          </p>
+        </div>
 
         <div className="mt-5 space-y-5">
           {rows.map((row, index) => {
@@ -202,7 +323,7 @@ export default function EntryForm() {
               boxShadow: "4px 4px 0 var(--shadow)",
             }}
           >
-            {rows.length > 1 ? "COMPARE PLACES →" : "READ THE PAGE →"}
+            {rows.length > 1 ? "COMPARE TIME →" : "FIND A CALL WINDOW →"}
           </Button>
           <p className="text-center text-sm opacity-70">
             No account needed.

@@ -84,6 +84,12 @@ export default function YourPlaceLine() {
           {open ? "Close" : "Change"}
         </button>
       </div>
+      {source === "browser" && (
+        <p className="mt-1 text-center text-xs opacity-70">
+          Guessed from your browser time zone. The clock is right, the exact
+          city may differ. Change it if needed.
+        </p>
+      )}
 
       {open && (
         <div className="card-dashed mt-3 p-4">

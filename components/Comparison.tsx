@@ -150,6 +150,10 @@ export default function Comparison() {
           <h2 className="font-serif-d text-4xl sm:text-5xl font-black leading-none mt-1">
             Places at once
           </h2>
+          <p className="mt-1 text-sm opacity-70">
+            Status is estimated from typical hours and weekends, not live
+            presence.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={copyLink}>

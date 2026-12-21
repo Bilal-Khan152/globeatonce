@@ -43,7 +43,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
       <>
         <p>
           A few choices are saved in your browser&apos;s local storage, on
-          your own device only: your saved places and their names, your
+          your own device only: your saved places and their names, places you checked lately, your
           chosen place, edited working hours, dark or light mode, and the
           12h or 24h clock choice.
         </p>

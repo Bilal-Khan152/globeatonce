@@ -14,6 +14,9 @@ import {
   backToEntry,
 } from "@/lib/store";
 import {
+  callDayLabel,
+  findCallWindows,
+  formatCallInterval,
   formatClock,
   formatDateLine,
   formatGap,
@@ -25,8 +28,8 @@ import {
   offsetMinutes,
   overlapStrip,
   statusNow,
+  stripIntervals,
   zonedParts,
-  zonedTimeToUtc,
 } from "@/lib/time";
 
 interface LongWeekend {
@@ -40,7 +43,9 @@ import {
   HolidayResult,
   addSaved,
   CalendarLinks,
+  buildCallWindowIcs,
   buildClockChangeIcs,
+  callWindowCalendarLinks,
   buildHolidayIcs,
   clockChangeCalendarLinks,
   buildShareSearch,
@@ -71,16 +76,6 @@ function formatRate(x: number): string {
     });
   if (x >= 1) return String(Number(x.toFixed(4)));
   return String(Number(x.toPrecision(4)));
-}
-
-/** Clock without seconds, for summary windows. */
-function formatHM(tz: string, date: Date, cycle: "h12" | "h23"): string {
-  return new Intl.DateTimeFormat(cycle === "h12" ? "en-US" : "en-GB", {
-    timeZone: tz,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: cycle,
-  }).format(date);
 }
 
 function formatMoney(x: number): string {
@@ -148,6 +143,8 @@ export default function Results() {
   const [rateFailed, setRateFailed] = useState(false);
   const [convAmount, setConvAmount] = useState<number>(100);
   const [holidayResult, setHolidayResult] = useState<HolidayResult | null>(null);
+  const [visitorHolidayResult, setVisitorHolidayResult] =
+    useState<HolidayResult | null>(null);
   const [savedList, setSavedList] = useState(() => loadSaved());
   const [copied, setCopied] = useState(false);
   const [showAllHolidays, setShowAllHolidays] = useState(false);
@@ -285,6 +282,22 @@ export default function Results() {
     };
   }, [place.countryCode]);
 
+  // Holidays on your side too: a call window needs both sides working,
+  // so your holiday blocks the overlap just like theirs.
+  useEffect(() => {
+    let alive = true;
+    if (!visitorCountryCode || visitorCountryCode === place.countryCode) {
+      setVisitorHolidayResult(null);
+      return;
+    }
+    fetchHolidays(visitorCountryCode).then((result) => {
+      if (alive) setVisitorHolidayResult(result);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [visitorCountryCode, place.countryCode]);
+
   const status = statusNow(place.tz, now, weekend, workStart, workEnd);
   const gap = gapHours(place.tz, visitorTz, now);
   // Rescan for a clock change once per day, not once per tick: `now`
@@ -295,6 +308,35 @@ export default function Results() {
   const changeGap = change
     ? (change.afterOffset - offsetMinutes(visitorTz, change.date)) / 60
     : null;
+  // Holiday dates on both sides feed the one overlap calculation.
+  // While either side is still loading, windows are provisional and the
+  // page says so; missing data is never treated as "not a holiday".
+  const targetHolidayDates = useMemo(
+    () => new Set((holidays ?? []).map((h) => h.date)),
+    [holidays],
+  );
+  const visitorHolidayDates = useMemo(
+    () =>
+      new Set(
+        (visitorCountryCode === place.countryCode
+          ? (holidays ?? [])
+          : (visitorHolidayResult?.holidays ?? [])
+        ).map((h) => h.date),
+      ),
+    [holidays, visitorHolidayResult, visitorCountryCode, place.countryCode],
+  );
+  const holidaysLoading =
+    holidays === null ||
+    (!!visitorCountryCode &&
+      visitorCountryCode !== place.countryCode &&
+      visitorHolidayResult === null);
+  const overlapOptions = useMemo(
+    () => ({
+      targetHolidays: targetHolidayDates,
+      visitorHolidays: visitorHolidayDates,
+    }),
+    [targetHolidayDates, visitorHolidayDates],
+  );
   const strip = useMemo(
     () =>
       overlapStrip(
@@ -307,47 +349,70 @@ export default function Results() {
         workEnd,
         visitorWorkStart,
         visitorWorkEnd,
+        overlapOptions,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [place.tz, visitorTz, workStart, workEnd, visitorCountryCode],
+    [place.tz, visitorTz, workStart, workEnd, visitorCountryCode, overlapOptions, dayKey],
   );
-  const overlapRanges = useMemo(() => {
-    const ranges: string[] = [];
-    let start: number | null = null;
-    for (let i = 0; i <= strip.length; i++) {
-      const on = i < strip.length && strip[i].overlap;
-      if (on && start === null) start = i;
-      if (!on && start !== null) {
-        const a = strip[start].startUtc;
-        const b = strip[i - 1].startUtc.getTime() + 30 * 60000;
-        ranges.push(
-          `${formatShort(place.tz, a, hourCycle)} → ${formatClock(visitorTz, new Date(b), hourCycle)} your time`,
-        );
-        start = null;
-      }
-    }
-    return ranges;
-  }, [strip, place.tz, visitorTz, hourCycle]);
+  // One normalized interval set for summary, strip list, share text and
+  // calendar. Each side is labelled with its own place.
+  const todayIntervals = useMemo(() => stripIntervals(strip), [strip]);
+  const yourLabel = yourPlace.place
+    ? `your time in ${yourPlace.place.cityName}`
+    : "your time";
+  const intervalText = (w: { start: Date; end: Date }) =>
+    formatCallInterval(w, place.tz, place.cityName, visitorTz, yourLabel, hourCycle);
+  const overlapRanges = todayIntervals.map(intervalText);
 
   const todayStr = (() => {
     const p = zonedParts(place.tz, now);
     return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
   })();
   const todayHoliday = holidays?.find((h) => h.date === todayStr);
+  const visitorTodayStr = (() => {
+    const p = zonedParts(visitorTz, now);
+    return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+  })();
+  const visitorTodayHoliday = (
+    visitorCountryCode === place.countryCode
+      ? holidays
+      : visitorHolidayResult?.holidays
+  )?.find((h) => h.date === visitorTodayStr);
+  const visitorWeekendToday = visitorWeekend.includes(
+    zonedParts(visitorTz, now).weekday,
+  );
   // Display rule: remaining holidays of this year (place's local year),
   // or the complete next year when none remain.
   const upcomingAll = displayHolidays(holidays ?? [], todayStr);
   const upcoming = showAllHolidays ? upcomingAll : upcomingAll.slice(0, 3);
   const nextHoliday = upcomingAll[0];
-  // First overlap window today, in the visitor's clock, for the summary.
-  const bestWindow = (() => {
-    const first = strip.findIndex((s) => s.overlap);
-    if (first === -1) return null;
-    let last = first;
-    while (last + 1 < strip.length && strip[last + 1].overlap) last++;
-    const end = new Date(strip[last].startUtc.getTime() + 30 * 60000);
-    return `${formatHM(visitorTz, strip[first].startUtc, hourCycle)} to ${formatHM(visitorTz, end, hourCycle)} your time`;
-  })();
+  // Next useful window: open now, later today, or the next eligible day.
+  // A window that already ended today is never the main recommendation.
+  const minuteKey = Math.floor(now.getTime() / 60000);
+  const callWindows = useMemo(
+    () =>
+      findCallWindows(
+        place.tz,
+        visitorTz,
+        now,
+        weekend,
+        visitorWeekend,
+        workStart,
+        workEnd,
+        visitorWorkStart,
+        visitorWorkEnd,
+        overlapOptions,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [place.tz, visitorTz, workStart, workEnd, visitorCountryCode, overlapOptions, minuteKey],
+  );
+  const nextWindow = callWindows.next;
+  const nextWindowDay = nextWindow
+    ? callDayLabel(place.tz, nextWindow.start, now)
+    : null;
+  const bestWindow = nextWindow
+    ? `${callWindows.availableNow ? "Available now" : `Next overlap ${nextWindowDay}`}: ${intervalText(nextWindow)}`
+    : null;
   // Same display year as the holiday list above.
   const displayYear = upcomingAll[0]?.date.slice(0, 4);
   const nextLongWeekend = displayYear
@@ -358,15 +423,9 @@ export default function Results() {
       )
     : undefined;
 
-  const sharePreview = (() => {
-    const p = zonedParts(place.tz, now);
-    const startUtc = zonedTimeToUtc(place.tz, p.year, p.month, p.day, 9, 0);
-    const endUtc = zonedTimeToUtc(place.tz, p.year, p.month, p.day, 18, 0);
-    const yourWhere = yourPlace.place
-      ? `${yourPlace.place.cityName}, ${yourPlace.place.countryName}`
-      : visitorTz.replace("_", " ");
-    return `${hourLabel(9, hourCycle)} to ${hourLabel(18, hourCycle)} in ${place.cityName} today is ${formatClock(visitorTz, startUtc, hourCycle)} to ${formatClock(visitorTz, endUtc, hourCycle)} in your time (${yourWhere}).`;
-  })();
+  const sharePreview = nextWindow
+    ? `Best call window with ${place.cityName}, ${nextWindowDay}: ${intervalText(nextWindow)}.`
+    : `Working hours in ${place.cityName} and your place do not overlap in the next 14 days. Someone has to bend a little.`;
 
   const placeSaved = isSaved(savedList, place);
   const toggleSave = () => {
@@ -479,6 +538,9 @@ export default function Results() {
               {status}
               {todayHoliday ? " (holiday)" : ""}
             </span>
+            <p className="text-xs opacity-70">
+              Estimated from typical hours, not live presence.
+            </p>
             <p className="text-lg font-semibold leading-snug">{formatGap(gap)}</p>
             <p className="font-mono-d text-sm opacity-70 tabular-nums">
               your clock{yourPlace.place ? ` in ${yourPlace.place.cityName}` : ""}:{" "}
@@ -491,18 +553,25 @@ export default function Results() {
           style={{ borderColor: "var(--rule)" }}
         >
           <div>
-            <p className="kicker opacity-70">Best call today</p>
+            <p className="kicker opacity-70">Find a call window</p>
             <p className="mt-1">
-              {bestWindow ?? (status === "Weekend" ? "Weekend there, no overlap" : "No overlap today")}
+              {holidaysLoading
+                ? "Checking holidays on both sides…"
+                : (bestWindow ?? "No overlap in the next 14 days. Someone has to bend a little.")}
+              {!holidaysLoading && callWindows.pastToday.length > 0 && (
+                <span className="block text-sm opacity-70">
+                  Today&apos;s earlier overlap already ended.
+                </span>
+              )}
             </p>
           </div>
           <div>
             <p className="kicker opacity-70">Next holiday</p>
             <p className="mt-1 tabular-nums">
               {holidays === null
-                ? "…"
+                ? "Checking holidays…"
                 : holidayError
-                  ? "Not available"
+                  ? "Not available right now"
                   : nextHoliday
                     ? `${nextHoliday.name}, ${nextHoliday.date}`
                     : "None listed"}
@@ -536,6 +605,13 @@ export default function Results() {
             <strong>{weekend.map((d) => DAY_NAMES[d]).join(" & ") || "None"}</strong>
           </p>
           <p className="kicker mt-3 opacity-60">Typical hours</p>
+          <p className="mt-1 text-sm opacity-80">
+            Status is estimated from these hours and the weekend above.
+            {country &&
+            (workStart !== country.workStart || workEnd !== country.workEnd)
+              ? " Hours below were changed by hand, so they win over the typical hours."
+              : " Change them if this place keeps different hours."}
+          </p>
           <div className="flex items-center gap-2 mt-2 flex-nowrap">
             <Select
               aria-label="Work starts"
@@ -633,12 +709,14 @@ export default function Results() {
           <p className="kicker" style={{ color: "var(--accent)" }}>№ 03 · Days off</p>
           <h3 className="font-serif-d text-2xl font-bold leading-tight mt-1">Public holidays</h3>
           {holidayError ? (
-            <p className="mt-3">
-              Holiday data is not available for {place.countryName} yet. This is on our list to
-              fix properly rather than guess. No made-up dates here.
+            <p className="mt-3" role="status">
+              Holiday data is not available for {place.countryName} right now. That does not
+              mean today is not a holiday. No made-up dates here.
             </p>
           ) : holidays === null ? (
-            <p className="mt-3 font-mono-d">Looking up the holiday ledger…</p>
+            <p className="mt-3 font-mono-d" role="status" aria-live="polite">
+              Checking holidays… today is not confirmed yet.
+            </p>
           ) : (
             <>
               {todayHoliday ? (
@@ -651,6 +729,12 @@ export default function Results() {
               ) : (
                 <p className="mt-3">Today is not a public holiday there.</p>
               )}
+              <p className="mt-2 text-xs opacity-70">
+                Checked for {holidayResult?.coveredYears.join(" and ") || "the years listed"}.
+                {upcomingAll.some((h) => h.global === false)
+                  ? " Some holidays apply in one part of the country only, marked below."
+                  : ""}
+              </p>
               <ul className="mt-3 space-y-2">
                 {upcoming.map((h) => {
                   const links = holidayCalendarLinks({
@@ -664,6 +748,9 @@ export default function Results() {
                       <span>
                         <strong>{h.name}</strong>
                         <span className="opacity-60"> · {h.date}</span>
+                        {h.global === false && (
+                          <span className="opacity-60"> · one part of the country</span>
+                        )}
                       </span>
                       <span className="flex items-center gap-2 whitespace-nowrap">
                         <span className="font-mono-d">
@@ -786,19 +873,74 @@ export default function Results() {
             <span>{hourLabel(18, hourCycle)}</span>
             <span>{hourLabel(24, hourCycle)}</span>
           </div>
-          {overlapRanges.length > 0 ? (
-            <ul className="mt-3 space-y-1">
-              {overlapRanges.map((r) => (
-                <li key={r} className="font-mono-d text-sm">{r}</li>
-              ))}
-            </ul>
+          {holidaysLoading ? (
+            <p className="mt-3" role="status" aria-live="polite">
+              Checking holidays on both sides before confirming the window…
+            </p>
+          ) : overlapRanges.length > 0 ? (
+            <>
+              <ul className="mt-3 space-y-1">
+                {overlapRanges.map((r) => (
+                  <li key={r} className="font-mono-d text-sm">{r}</li>
+                ))}
+              </ul>
+              {callWindows.pastToday.length > 0 && !callWindows.availableNow && (
+                <p className="mt-2 text-sm opacity-80">
+                  The window above already ended today.
+                </p>
+              )}
+            </>
           ) : (
             <p className="mt-3">
-              {todayHoliday
-                ? `Public holiday in ${place.cityName} today (${todayHoliday.name}). No working overlap.`
-                : status === "Weekend"
-                  ? `Weekend in ${place.cityName} today. No working overlap.`
-                  : `No overlap between ${hourLabel(workStart, hourCycle)} to ${hourLabel(workEnd, hourCycle)} there and ${hourLabel(visitorWorkStart, hourCycle)} to ${hourLabel(visitorWorkEnd, hourCycle)} your time today. Someone has to bend a little.`}
+              {todayHoliday && visitorTodayHoliday
+                ? `Public holiday in both places today (${todayHoliday.name} there, ${visitorTodayHoliday.name} your side). No working overlap today.`
+                : todayHoliday
+                  ? `Public holiday in ${place.cityName} today (${todayHoliday.name}). No working overlap today.`
+                  : visitorTodayHoliday
+                    ? `Public holiday on your side today (${visitorTodayHoliday.name}). No working overlap today.`
+                    : status === "Weekend" && visitorWeekendToday
+                      ? "Weekend in both places today. No working overlap today."
+                      : status === "Weekend"
+                        ? `Weekend in ${place.cityName} today. No working overlap today.`
+                        : visitorWeekendToday
+                          ? "Weekend on your side today. No working overlap today."
+                          : `No overlap between ${hourLabel(workStart, hourCycle)} to ${hourLabel(workEnd, hourCycle)} there and ${hourLabel(visitorWorkStart, hourCycle)} to ${hourLabel(visitorWorkEnd, hourCycle)} your time today. Someone has to bend a little.`}
+            </p>
+          )}
+          {!holidaysLoading && nextWindow && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3" style={{ borderColor: "var(--rule)" }}>
+              <p className="font-semibold">
+                {callWindows.availableNow
+                  ? `Available now: ${intervalText(nextWindow)}`
+                  : `Next overlap ${nextWindowDay}: ${intervalText(nextWindow)}`}
+              </p>
+              <CalendarChoices
+                label="Add call window to calendar"
+                links={callWindowCalendarLinks({
+                  cityName: place.cityName,
+                  countryName: place.countryName,
+                  start: nextWindow.start,
+                  end: nextWindow.end,
+                  bothTimes: intervalText(nextWindow),
+                })}
+                onIcs={() =>
+                  downloadIcs(
+                    `call-window-${place.cityName.toLowerCase().replace(/\s+/g, "-")}.ics`,
+                    buildCallWindowIcs({
+                      cityName: place.cityName,
+                      countryName: place.countryName,
+                      start: nextWindow.start,
+                      end: nextWindow.end,
+                      bothTimes: intervalText(nextWindow),
+                    }),
+                  )
+                }
+              />
+            </div>
+          )}
+          {!holidaysLoading && !nextWindow && (
+            <p className="mt-3 text-sm opacity-80">
+              No overlap in the next 14 days either. Someone has to bend a little.
             </p>
           )}
         </section>
@@ -922,8 +1064,10 @@ export default function Results() {
                 in {place.cityName}: {future.isWeekend ? "weekend" : "working day"}.
               </p>
               <p>
-                {!future.holidayKnown
-                  ? "Holiday data not available for that date."
+                {holidays === null
+                  ? "Checking holidays for that date…"
+                  : !future.holidayKnown
+                    ? "Holiday data not available for that date, so this is not confirmed."
                   : future.holiday
                     ? `Public holiday: ${future.holiday.name}.`
                     : "Not a public holiday."}
