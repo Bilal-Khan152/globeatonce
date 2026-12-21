@@ -98,6 +98,64 @@ export function isSaved(
 }
 
 
+// ---------------------------------------------------------- recent places ---
+
+export interface RecentPlace {
+  countryCode: string;
+  countryName: string;
+  cityName: string;
+  tz: string;
+  workStart: number;
+  workEnd: number;
+}
+
+export const RECENT_KEY = "globeatonce:recentPlaces";
+
+/** Places checked lately, newest first, kept only in this browser. */
+export function loadRecent(storage?: StorageLike): RecentPlace[] {
+  const store =
+    storage ?? (typeof window !== "undefined" ? window.localStorage : null);
+  if (!store) return [];
+  try {
+    const raw = store.getItem(RECENT_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (p): p is RecentPlace =>
+        p &&
+        typeof p.countryCode === "string" &&
+        typeof p.cityName === "string" &&
+        typeof p.tz === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function persistRecent(
+  places: RecentPlace[],
+  storage?: StorageLike,
+): RecentPlace[] {
+  const store =
+    storage ?? (typeof window !== "undefined" ? window.localStorage : null);
+  const seen = new Set<string>();
+  const next = [...places, ...loadRecent(storage)]
+    .filter((p) => {
+      const key = `${p.countryCode}|${p.cityName}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 6);
+  try {
+    store?.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    // Storage unavailable — recents just do not persist.
+  }
+  return next;
+}
+
 // ------------------------------------------------------------ your place ---
 
 /** The visitor's own side of the comparison. */
@@ -213,6 +271,30 @@ export interface Holiday {
   date: string; // YYYY-MM-DD
   name: string;
   localName?: string;
+  /** False when the holiday applies in one part of the country only. */
+  global?: boolean;
+  counties?: string[] | null;
+}
+
+/**
+ * Local holiday names where the shared name misleads. In the United
+ * Kingdom, 26 December is Boxing Day, not St. Stephen's Day; when it
+ * falls on a weekend the Monday or Tuesday after is the substitute day.
+ * Same for Christmas Day. Nothing else is renamed or invented.
+ */
+export function normalizeHoliday(countryCode: string, h: Holiday): Holiday {
+  if (countryCode !== "GB") return h;
+  const day = Number(h.date.slice(8, 10));
+  if (h.name === "St. Stephen's Day" || h.name === "Boxing Day") {
+    return {
+      ...h,
+      name: day === 26 ? "Boxing Day" : "Boxing Day (substitute day)",
+    };
+  }
+  if (h.name === "Christmas Day" && day !== 25) {
+    return { ...h, name: "Christmas Day (substitute day)" };
+  }
+  return h;
 }
 
 export interface HolidayResult {
@@ -236,7 +318,9 @@ export async function fetchHolidays(
 ): Promise<HolidayResult> {
   const backup = HOLIDAYS_BACKUP[countryCode];
   if (backup && backup.length > 0) {
-    const holidays = [...backup].sort((a, b) => a.date.localeCompare(b.date));
+    const holidays = [...backup]
+      .map((h) => normalizeHoliday(countryCode, h))
+      .sort((a, b) => a.date.localeCompare(b.date));
     return {
       holidays,
       source: "google",
@@ -251,6 +335,7 @@ export async function fetchHolidays(
       try {
         const r = await fetch(
           `https://date.nager.at/api/v3/PublicHolidays/${y}/${countryCode}`,
+          { signal: AbortSignal.timeout(8000) },
         );
         if (!r.ok) return null;
         const data = await r.json();
@@ -265,7 +350,10 @@ export async function fetchHolidays(
   lists.forEach((list, i) => {
     if (!list) return;
     coveredYears.push(years[i]);
-    for (const h of list) byKey.set(`${h.date}|${h.name}`, h);
+    for (const raw of list) {
+      const h = normalizeHoliday(countryCode, raw);
+      byKey.set(`${h.date}|${h.name}`, h);
+    }
   });
   return {
     holidays: [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date)),
@@ -816,6 +904,59 @@ export function clockChangeCalendarLinks(
   args: ClockChangeEventArgs,
 ): CalendarLinks {
   const ev = clockChangeEvent(args);
+  return {
+    google: googleLink(
+      ev.title,
+      ev.details,
+      `${icsUtcStamp(ev.start)}/${icsUtcStamp(ev.end)}`,
+    ),
+    outlook: outlookLink(
+      ev.title,
+      ev.details,
+      ev.start.toISOString().replace(/\.\d{3}Z$/, "Z"),
+      ev.end.toISOString().replace(/\.\d{3}Z$/, "Z"),
+      false,
+    ),
+  };
+}
+
+interface CallWindowEventArgs {
+  cityName: string;
+  countryName: string;
+  start: Date;
+  end: Date;
+  /** Both local times, written by the same formatter as the page. */
+  bothTimes: string;
+  now?: Date;
+}
+
+function callWindowEvent(args: CallWindowEventArgs) {
+  return {
+    title: `Call window with ${args.cityName}, ${args.countryName}`,
+    details: `Working hours overlap: ${args.bothTimes}. Added from Globe At Once.`,
+    start: args.start,
+    end: args.end,
+  };
+}
+
+/** Timed calendar event for a call window, same interval as the page. */
+export function buildCallWindowIcs(args: CallWindowEventArgs): string {
+  const ev = callWindowEvent(args);
+  return wrapIcs([
+    `UID:globeatonce-call-${icsUtcStamp(ev.start)}-${args.cityName.replace(/\s+/g, "-").toLowerCase()}@globeatonce`,
+    `DTSTAMP:${icsUtcStamp(args.now ?? new Date())}`,
+    `DTSTART:${icsUtcStamp(ev.start)}`,
+    `DTEND:${icsUtcStamp(ev.end)}`,
+    `SUMMARY:${icsEscape(ev.title)}`,
+    `DESCRIPTION:${icsEscape(ev.details)}`,
+  ]);
+}
+
+/** Google/Outlook links for the same call window (UTC). */
+export function callWindowCalendarLinks(
+  args: CallWindowEventArgs,
+): CalendarLinks {
+  const ev = callWindowEvent(args);
   return {
     google: googleLink(
       ev.title,
