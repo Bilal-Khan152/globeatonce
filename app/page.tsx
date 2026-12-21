@@ -227,7 +227,7 @@ export default function HomePage() {
             className="border px-4 py-2 text-sm font-bold uppercase tracking-wider"
             style={ctaStyle}
           >
-            Check a place
+            Get started
           </Link>
         </div>
       </section>
