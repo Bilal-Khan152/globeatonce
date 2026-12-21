@@ -14,9 +14,11 @@ import YourPlaceLine from "@/components/YourPlaceLine";
 import { ENTRY_PAIR_LINKS } from "@/lib/seo-pairs";
 import {
   SAVED_EVENT,
+  appSearchForState,
   loadSaved,
   parseMultiShareSearch,
   parseShareSearch,
+  sameYourPlace,
 } from "@/lib/pro";
 import {
   AppDispatch,
@@ -32,7 +34,9 @@ import {
 export default function Home() {
   const dispatch = useDispatch<AppDispatch>();
   const place = useSelector((s: RootState) => s.place);
+  const yourPlace = useSelector((s: RootState) => s.yourPlace);
   const [savedCount, setSavedCount] = useState(0);
+  const [urlReady, setUrlReady] = useState(false);
   const shareChecked = useRef(false);
 
   // Your place first (manual choice wins, else browser), then a share
@@ -47,14 +51,39 @@ export default function Home() {
     if (multi) {
       if (multi.yourPlace) dispatch(setSessionYourPlace(multi.yourPlace));
       dispatch(setPlaces(multi.places));
-      return;
+    } else {
+      const shared = parseShareSearch(window.location.search);
+      if (shared) {
+        if (shared.yourPlace) dispatch(setSessionYourPlace(shared.yourPlace));
+        dispatch(setPlace(shared));
+      }
     }
-    const shared = parseShareSearch(window.location.search);
-    if (shared) {
-      if (shared.yourPlace) dispatch(setSessionYourPlace(shared.yourPlace));
-      dispatch(setPlace(shared));
-    }
+    setUrlReady(true);
   }, [dispatch]);
+
+  // Keep the address bar in step with the screen: checking a new place
+  // rewrites the params (replace, no reload, no extra history entries),
+  // so a refresh stays on the place being viewed instead of returning
+  // to the one an old link carried. Your-place rides along only when it
+  // is a manual or session choice that differs from the browser
+  // default, the same rule as the copy-link buttons.
+  useEffect(() => {
+    if (!urlReady) return;
+    const carryYourPlace =
+      (yourPlace.source === "manual" || yourPlace.source === "session") &&
+      yourPlace.place &&
+      !sameYourPlace(yourPlace.place, yourPlace.browserPlace)
+        ? yourPlace.place
+        : null;
+    const desired = appSearchForState(place, carryYourPlace);
+    if (desired !== window.location.search) {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${desired}`,
+      );
+    }
+  }, [urlReady, place, yourPlace]);
 
   useEffect(() => {
     const refresh = () => setSavedCount(loadSaved().length);

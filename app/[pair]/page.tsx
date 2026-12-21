@@ -270,7 +270,7 @@ export default async function PairPage({
   );
   const nextWindow = search.next;
   const nextDay = nextWindow
-    ? callDayLabel(pair.to.city.tz, nextWindow.start, now)
+    ? callDayLabel(pair.from.city.tz, nextWindow.start, now)
     : null;
   const bestCallText = (() => {
     if (holidaysUnavailable) {

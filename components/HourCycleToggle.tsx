@@ -10,6 +10,9 @@ import { AppDispatch, HourCycle, RootState, setHourCycle } from "@/lib/store";
 export default function HourCycleToggle() {
   const dispatch = useDispatch<AppDispatch>();
   const cycle = useSelector((s: RootState) => s.prefs.hourCycle);
+  // Until the saved choice is read after mount, highlight neither side
+  // rather than showing 24h over clocks that are about to switch.
+  const ready = useSelector((s: RootState) => s.prefs.ready);
 
   const options: { value: HourCycle; label: string }[] = [
     { value: "h12", label: "12h" },
@@ -24,7 +27,7 @@ export default function HourCycleToggle() {
       style={{ borderColor: "var(--ink)", boxShadow: "3px 3px 0 var(--shadow)" }}
     >
       {options.map((o) => {
-        const active = cycle === o.value;
+        const active = ready && cycle === o.value;
         return (
           <button
             key={o.value}

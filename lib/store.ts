@@ -144,6 +144,13 @@ export type HourCycle = "h12" | "h23";
 
 export interface PrefsState {
   hourCycle: HourCycle;
+  /** False until the saved choice has been read after mount. The first
+   *  render is the same on server and browser (24h, nothing highlighted
+   *  in the selector), then selector and clocks switch together to the
+   *  saved choice. Reading storage during the first browser render
+   *  disagreed with the server HTML and left 24h highlighted over
+   *  12-hour clocks after a refresh. */
+  ready: boolean;
 }
 
 const HOUR_CYCLE_KEY = "globeatonce:hourCycle";
@@ -159,10 +166,16 @@ function loadHourCycle(): HourCycle {
 
 const prefsSlice = createSlice({
   name: "prefs",
-  initialState: { hourCycle: loadHourCycle() } as PrefsState,
+  initialState: { hourCycle: "h23", ready: false } as PrefsState,
   reducers: {
+    initHourCycle(state) {
+      if (state.ready) return;
+      state.hourCycle = loadHourCycle();
+      state.ready = true;
+    },
     setHourCycle(state, action: PayloadAction<HourCycle>) {
       state.hourCycle = action.payload;
+      state.ready = true;
       try {
         window.localStorage.setItem(HOUR_CYCLE_KEY, action.payload);
       } catch {
@@ -173,7 +186,7 @@ const prefsSlice = createSlice({
   },
 });
 
-export const { setHourCycle } = prefsSlice.actions;
+export const { initHourCycle, setHourCycle } = prefsSlice.actions;
 
 
 // ---- your place ------------------------------------------------------
