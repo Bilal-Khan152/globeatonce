@@ -58,7 +58,9 @@ Then open http://localhost:3000 in your browser.
 ## Contribute
 
 Globe At Once is open source. Anyone can contribute: fix data, add
-cities, improve the design, or report a bug.
+cities, improve the design, or report a bug. Feature suggestions are
+welcome too: open an issue and explain the real problem the feature
+solves.
 
 Read the [contribution guide](CONTRIBUTING.md) first. It explains
 every step in simple words.

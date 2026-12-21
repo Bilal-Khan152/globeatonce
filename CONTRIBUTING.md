@@ -1,7 +1,7 @@
 # Contributing to Globe At Once
 
-Thank you for helping. Globe At Once is open source, and small fixes are
-welcome. You do not need to be an expert. Fixing one wrong holiday date
+Thank you for helping. Globe At Once is open source. Small fixes and
+feature suggestions are welcome. You do not need to be an expert. Fixing one wrong holiday date
 or one unclear sentence is a real contribution.
 
 ## Ways to help
