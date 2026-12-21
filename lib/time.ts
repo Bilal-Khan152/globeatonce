@@ -200,6 +200,13 @@ export interface OverlapSlot {
   overlap: boolean;
   /** exactly one side inside working hours (mockup legend shading) */
   oneSide: boolean;
+  /** Exact overlap inside this half-hour slot, when it covers only part
+   *  of the slot (fractional offsets like Kathmandu UTC+5:45). The slot
+   *  is only the drawing; the interval maths is exact to the minute. */
+  exactStart: Date | null;
+  exactEnd: Date | null;
+  /** Fraction of the slot the exact overlap covers, 0 to 1. */
+  fill: number;
 }
 
 /** YYYY-MM-DD for an instant in a zone. */
@@ -220,9 +227,196 @@ export interface OverlapOptions {
   ignoreDaysOff?: boolean;
 }
 
+/** One normalized call window. Every display (summary, strip list, share
+ *  text, calendar) formats this same interval, never its own maths. */
+export interface CallInterval {
+  start: Date;
+  end: Date;
+}
+
+/** One person's working day, for exact overlap maths. Hours are whole
+ *  local hours; the zone offset may carry minutes (Kathmandu UTC+5:45),
+ *  so windows are built as exact UTC instants, never sampled in blocks. */
+export interface WorkPerson {
+  tz: string;
+  weekend: number[];
+  workStart: number;
+  workEnd: number;
+  holidays?: ReadonlySet<string>;
+  /** Off today (weekend/holiday default, or set by hand) — never counts. */
+  off?: boolean;
+  /** Hours were set by hand for today — count them even on a weekend. */
+  ignoreWeekend?: boolean;
+  /** Typical working day shape, ignoring weekend and holidays. */
+  ignoreDaysOff?: boolean;
+}
+
+function clipInterval(
+  start: Date,
+  end: Date,
+  clipStart: Date,
+  clipEnd: Date,
+): CallInterval | null {
+  const s = Math.max(start.getTime(), clipStart.getTime());
+  const e = Math.min(end.getTime(), clipEnd.getTime());
+  return e > s ? { start: new Date(s), end: new Date(e) } : null;
+}
+
 /**
- * 48 half-hour slots of the target city's current local day, marking where
- * 9-to-5 style work hours overlap in both places.
+ * A person's exact work windows intersecting [clipStart, clipEnd).
+ * Each local date gives one window at the exact local start and end
+ * hour, skipped on their weekend or a holiday unless told otherwise.
+ */
+export function personWorkWindows(
+  person: WorkPerson,
+  clipStart: Date,
+  clipEnd: Date,
+): CallInterval[] {
+  if (person.off || person.workEnd <= person.workStart) return [];
+  const out: CallInterval[] = [];
+  // Local dates that could touch the clip range, with slack both sides
+  // for zones far ahead of or behind the clip's own zone.
+  const first = zonedParts(
+    person.tz,
+    new Date(clipStart.getTime() - 2 * 86400000),
+  );
+  const spanDays =
+    Math.ceil((clipEnd.getTime() - clipStart.getTime()) / 86400000) + 5;
+  for (let i = 0; i < spanDays; i++) {
+    const date = new Date(Date.UTC(first.year, first.month - 1, first.day + i));
+    const year = date.getUTCFullYear();
+    const month = date.getUTCMonth() + 1;
+    const day = date.getUTCDate();
+    const weekday = date.getUTCDay();
+    const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    if (!person.ignoreDaysOff) {
+      if (!person.ignoreWeekend && person.weekend.includes(weekday)) continue;
+      if (person.holidays?.has(dateStr)) continue;
+    }
+    const clipped = clipInterval(
+      zonedTimeToUtc(person.tz, year, month, day, person.workStart),
+      zonedTimeToUtc(person.tz, year, month, day, person.workEnd),
+      clipStart,
+      clipEnd,
+    );
+    if (clipped) out.push(clipped);
+  }
+  return out;
+}
+
+/**
+ * Exact overlap of everyone's work windows inside [clipStart, clipEnd),
+ * minute-accurate for fractional offsets. This is the one calculation;
+ * half-hour strips only draw it.
+ */
+export function exactOverlapIntervals(
+  people: WorkPerson[],
+  clipStart: Date,
+  clipEnd: Date,
+): CallInterval[] {
+  let current: CallInterval[] = [{ start: clipStart, end: clipEnd }];
+  for (const person of people) {
+    const windows = personWorkWindows(person, clipStart, clipEnd);
+    const next: CallInterval[] = [];
+    for (const a of current) {
+      for (const b of windows) {
+        const clipped = clipInterval(a.start, a.end, b.start, b.end);
+        if (clipped) next.push(clipped);
+      }
+    }
+    current = next.sort((x, y) => x.start.getTime() - y.start.getTime());
+    if (current.length === 0) break;
+  }
+  // Merge touching pieces (a window split at a local midnight).
+  const merged: CallInterval[] = [];
+  for (const w of current) {
+    const last = merged[merged.length - 1];
+    if (last && w.start.getTime() <= last.end.getTime()) {
+      if (w.end.getTime() > last.end.getTime()) last.end = w.end;
+    } else {
+      merged.push({ start: w.start, end: w.end });
+    }
+  }
+  return merged;
+}
+
+function targetDayBounds(
+  tz: string,
+  year: number,
+  month: number,
+  day: number,
+): { start: Date; end: Date } {
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  return {
+    start: zonedTimeToUtc(tz, year, month, day, 0),
+    end: zonedTimeToUtc(
+      tz,
+      next.getUTCFullYear(),
+      next.getUTCMonth() + 1,
+      next.getUTCDate(),
+      0,
+    ),
+  };
+}
+
+function pairPeople(
+  targetTz: string,
+  visitorTz: string,
+  tWeekend: number[],
+  vWeekend: number[],
+  tStart: number,
+  tEnd: number,
+  vStart: number,
+  vEnd: number,
+  options: OverlapOptions,
+): WorkPerson[] {
+  return [
+    {
+      tz: targetTz,
+      weekend: tWeekend,
+      workStart: tStart,
+      workEnd: tEnd,
+      holidays: options.targetHolidays,
+      ignoreDaysOff: options.ignoreDaysOff,
+    },
+    {
+      tz: visitorTz,
+      weekend: vWeekend,
+      workStart: vStart,
+      workEnd: vEnd,
+      holidays: options.visitorHolidays,
+      ignoreDaysOff: options.ignoreDaysOff,
+    },
+  ];
+}
+
+/** Exact overlap intervals inside one target-place local date. */
+export function exactDayIntervals(
+  targetTz: string,
+  visitorTz: string,
+  year: number,
+  month: number,
+  day: number,
+  tWeekend: number[],
+  vWeekend: number[],
+  tStart: number,
+  tEnd: number,
+  vStart = 9,
+  vEnd = 17,
+  options: OverlapOptions = {},
+): CallInterval[] {
+  const bounds = targetDayBounds(targetTz, year, month, day);
+  return exactOverlapIntervals(
+    pairPeople(targetTz, visitorTz, tWeekend, vWeekend, tStart, tEnd, vStart, vEnd, options),
+    bounds.start,
+    bounds.end,
+  );
+}
+
+/**
+ * 48 half-hour slots of the target city's current local day, drawing the
+ * exact overlap. A slot the overlap only partly covers (fractional
+ * offsets) carries the exact segment and its fill fraction.
  */
 export function overlapStrip(
   targetTz: string,
@@ -237,51 +431,55 @@ export function overlapStrip(
   options: OverlapOptions = {},
 ): OverlapSlot[] {
   const tp = zonedParts(targetTz, now);
+  const bounds = targetDayBounds(targetTz, tp.year, tp.month, tp.day);
+  const people = pairPeople(
+    targetTz, visitorTz, tWeekend, vWeekend, tStart, tEnd, vStart, vEnd, options,
+  );
+  const exact = exactOverlapIntervals(people, bounds.start, bounds.end);
+  const sideWindows = people.map((p) =>
+    personWorkWindows(p, bounds.start, bounds.end),
+  );
   const slots: OverlapSlot[] = [];
   for (let i = 0; i < 48; i++) {
     const hour = Math.floor(i / 2);
     const minute = (i % 2) * 30;
     const utc = zonedTimeToUtc(targetTz, tp.year, tp.month, tp.day, hour, minute);
-    const t = zonedParts(targetTz, utc);
-    const v = zonedParts(visitorTz, utc);
-    const tOff =
-      !options.ignoreDaysOff &&
-      (tWeekend.includes(t.weekday) ||
-        (options.targetHolidays?.has(dateStrInZone(targetTz, utc)) ?? false));
-    const vOff =
-      !options.ignoreDaysOff &&
-      (vWeekend.includes(v.weekday) ||
-        (options.visitorHolidays?.has(dateStrInZone(visitorTz, utc)) ?? false));
-    const tOk = !tOff && t.hour >= tStart && t.hour < tEnd;
-    const vOk = !vOff && v.hour >= vStart && v.hour < vEnd;
-    slots.push({ startUtc: utc, overlap: tOk && vOk, oneSide: tOk !== vOk });
+    const slotEnd = new Date(utc.getTime() + 30 * 60000);
+    let segment: CallInterval | null = null;
+    for (const w of exact) {
+      segment = clipInterval(w.start, w.end, utc, slotEnd);
+      if (segment) break;
+    }
+    const sideActive = sideWindows.map((windows) =>
+      windows.some((w) => clipInterval(w.start, w.end, utc, slotEnd)),
+    );
+    slots.push({
+      startUtc: utc,
+      overlap: segment !== null,
+      oneSide: segment === null && sideActive[0] !== sideActive[1],
+      exactStart: segment?.start ?? null,
+      exactEnd: segment?.end ?? null,
+      fill: segment
+        ? (segment.end.getTime() - segment.start.getTime()) / (30 * 60000)
+        : 0,
+    });
   }
   return slots;
 }
 
-/** One normalized call window. Every display (summary, strip list, share
- *  text, calendar) formats this same interval, never its own maths. */
-export interface CallInterval {
-  start: Date;
-  end: Date;
-}
-
-/** Contiguous overlap slots as merged intervals. */
+/** Exact intervals behind a strip, merged across slot boundaries. */
 export function stripIntervals(strip: OverlapSlot[]): CallInterval[] {
-  const out: CallInterval[] = [];
-  let start: number | null = null;
-  for (let i = 0; i <= strip.length; i++) {
-    const on = i < strip.length && strip[i].overlap;
-    if (on && start === null) start = i;
-    if (!on && start !== null) {
-      out.push({
-        start: strip[start].startUtc,
-        end: new Date(strip[i - 1].startUtc.getTime() + 30 * 60000),
-      });
-      start = null;
+  const merged: CallInterval[] = [];
+  for (const slot of strip) {
+    if (!slot.exactStart || !slot.exactEnd) continue;
+    const last = merged[merged.length - 1];
+    if (last && slot.exactStart.getTime() <= last.end.getTime()) {
+      if (slot.exactEnd.getTime() > last.end.getTime()) last.end = slot.exactEnd;
+    } else {
+      merged.push({ start: slot.exactStart, end: slot.exactEnd });
     }
   }
-  return out;
+  return merged;
 }
 
 export interface CallWindowSearch {
@@ -298,8 +496,8 @@ export interface CallWindowSearch {
 
 /**
  * Find the next useful call window: today first, then day by day up to
- * 14 days ahead, skipping weekends and holidays on both sides. The same
- * strip maths as the day view, so the answer cannot disagree with it.
+ * 14 days ahead, skipping weekends and holidays on both sides. Exact
+ * interval maths, so fractional offsets end at the right minute.
  */
 export function findCallWindows(
   targetTz: string,
@@ -313,20 +511,32 @@ export function findCallWindows(
   vEnd = 17,
   options: OverlapOptions = {},
 ): CallWindowSearch {
-  const today = stripIntervals(
-    overlapStrip(targetTz, visitorTz, now, tWeekend, vWeekend, tStart, tEnd, vStart, vEnd, options),
-  );
+  const tp = zonedParts(targetTz, now);
+  const dayIntervals = (offset: number) => {
+    const date = new Date(Date.UTC(tp.year, tp.month - 1, tp.day + offset));
+    return exactDayIntervals(
+      targetTz,
+      visitorTz,
+      date.getUTCFullYear(),
+      date.getUTCMonth() + 1,
+      date.getUTCDate(),
+      tWeekend,
+      vWeekend,
+      tStart,
+      tEnd,
+      vStart,
+      vEnd,
+      options,
+    );
+  };
+  const today = dayIntervals(0);
   const availableNow =
     today.find((w) => now >= w.start && now < w.end) ?? null;
   const pastToday = today.filter((w) => w.end <= now);
   let next: CallInterval | null =
     availableNow ?? today.find((w) => w.start > now) ?? null;
   for (let d = 1; d <= 14 && !next; d++) {
-    const anchor = new Date(now.getTime() + d * 86400000);
-    const intervals = stripIntervals(
-      overlapStrip(targetTz, visitorTz, anchor, tWeekend, vWeekend, tStart, tEnd, vStart, vEnd, options),
-    );
-    next = intervals.find((w) => w.end > now) ?? null;
+    next = dayIntervals(d).find((w) => w.end > now) ?? null;
   }
   return { today, availableNow, next, pastToday };
 }
@@ -363,19 +573,31 @@ export function formatCallInterval(
   return `${side(aTz, aLabel)} · ${side(bTz, bLabel)}`;
 }
 
-/** "today", "tomorrow", or a weekday date, for a window start in a zone. */
+/**
+ * Day label for a window start, always with the explicit date, read in
+ * the visitor's own zone: "today, Tuesday 22 December", "tomorrow,
+ * Wednesday 23 December", or just "Friday 25 December" further out.
+ * A bare "tomorrow" misleads when the two places are on different
+ * calendar days, so the date is never left to guesswork.
+ */
 export function callDayLabel(tz: string, start: Date, now: Date): string {
   const startDay = dateStrInZone(tz, start);
   const today = dateStrInZone(tz, now);
-  if (startDay === today) return "today";
-  const tomorrow = dateStrInZone(tz, new Date(now.getTime() + 86400000));
-  if (startDay === tomorrow) return "tomorrow";
-  return dtf("en-GB", {
+  const np = zonedParts(tz, now);
+  const nextDate = new Date(Date.UTC(np.year, np.month - 1, np.day + 1));
+  const tomorrow = `${nextDate.getUTCFullYear()}-${String(nextDate.getUTCMonth() + 1).padStart(2, "0")}-${String(nextDate.getUTCDate()).padStart(2, "0")}`;
+  const sameYear =
+    zonedParts(tz, start).year === zonedParts(tz, now).year;
+  const explicit = dtf("en-GB", {
     timeZone: tz,
     weekday: "long",
     day: "numeric",
-    month: "short",
+    month: "long",
+    ...(sameYear ? {} : { year: "numeric" as const }),
   }).format(start);
+  if (startDay === today) return `today, ${explicit}`;
+  if (startDay === tomorrow) return `tomorrow, ${explicit}`;
+  return explicit;
 }
 
 export function hourLabel(h: number, cycle: HourCycle = "h23"): string {

@@ -5,9 +5,12 @@ import { COUNTRIES, findCountry } from "./data";
 import { HOLIDAYS_BACKUP } from "./holidays-backup";
 import { TZ_TO_COUNTRY } from "./tz-country";
 import {
+  CallInterval,
   ClockChange,
+  exactOverlapIntervals,
   nextClockChange,
   offsetMinutes,
+  personWorkWindows,
   zonedParts,
   zonedTimeToUtc,
 } from "./time";
@@ -476,6 +479,52 @@ export interface MultiShare {
   yourPlace?: YourPlace;
 }
 
+/** The screen state the address bar should mirror. */
+export interface AppUrlState {
+  phase: string;
+  returnTo: string;
+  comparison: { countryCode: string; cityName: string; label: string }[];
+  countryCode: string;
+  cityName: string;
+  label: string;
+}
+
+/**
+ * Search string for the active screen, so a refresh lands back on the
+ * same place instead of the one an old link carried. Entry has no
+ * params. Results carry the one place, comparison carries every place,
+ * and Saved places keeps the screen it was opened from. The same
+ * builders as the copy-link buttons, so the URL is always a valid
+ * share link for what is on screen.
+ */
+export function appSearchForState(
+  state: AppUrlState,
+  carryYourPlace?: YourPlace | null,
+): string {
+  const single = () =>
+    state.countryCode && state.cityName
+      ? buildShareSearch(state, carryYourPlace)
+      : "";
+  const multi = () =>
+    state.comparison.length > 1
+      ? buildMultiShareSearch(state.comparison, carryYourPlace)
+      : single();
+  switch (state.phase) {
+    case "results":
+      return single();
+    case "compare":
+      return multi();
+    case "loading":
+      return state.comparison.length > 1 ? multi() : single();
+    case "saved":
+      if (state.returnTo === "compare") return multi();
+      if (state.returnTo === "results") return single();
+      return "";
+    default:
+      return "";
+  }
+}
+
 /** Parse a multi-place link; needs at least 2 valid places. */
 export function parseMultiShareSearch(search: string): MultiShare | null {
   const params = new URLSearchParams(
@@ -608,14 +657,56 @@ export interface OverlapPerson {
 
 export interface MultiSlot {
   startUtc: Date;
-  /** Per person: in work hours at this half hour? Visitor is index 0. */
+  /** Per person: in work hours at this half hour's start? Visitor is 0. */
   ok: boolean[];
+  /** Exact overlap covers some of this slot. */
   all: boolean;
+  /** Exact overlap inside this slot, when it covers only part of it
+   *  (fractional offsets like Kathmandu UTC+5:45). */
+  exactStart: Date | null;
+  exactEnd: Date | null;
+  /** Fraction of the slot the exact overlap covers, 0 to 1. */
+  fill: number;
+  /** Per person exact work segment inside this slot, visitor first. */
+  okSegments: (CallInterval | null)[];
+}
+
+function visitorDayBounds(
+  visitorTz: string,
+  now: Date,
+): { start: Date; end: Date } {
+  const vp = zonedParts(visitorTz, now);
+  const next = new Date(Date.UTC(vp.year, vp.month - 1, vp.day + 1));
+  return {
+    start: zonedTimeToUtc(visitorTz, vp.year, vp.month, vp.day, 0),
+    end: zonedTimeToUtc(
+      visitorTz,
+      next.getUTCFullYear(),
+      next.getUTCMonth() + 1,
+      next.getUTCDate(),
+      0,
+    ),
+  };
 }
 
 /**
- * 48 half-hour slots of the visitor's current local day. A slot is filled
- * only when the visitor AND every picked place are in work hours at once.
+ * Exact group overlap inside the visitor's current local day,
+ * minute-accurate: Lahore + London + Kathmandu (UTC+5:45) ends at
+ * 16:15 Lahore time, when Kathmandu's day ends, not a rounded 16:30.
+ */
+export function groupOverlapRanges(
+  visitor: OverlapPerson,
+  people: OverlapPerson[],
+  now: Date,
+): CallInterval[] {
+  const bounds = visitorDayBounds(visitor.tz, now);
+  return exactOverlapIntervals([visitor, ...people], bounds.start, bounds.end);
+}
+
+/**
+ * 48 half-hour slots of the visitor's current local day, drawing the
+ * exact group overlap. The slots are only the picture; the ranges come
+ * from exact interval maths, so a fractional offset ends mid-slot.
  */
 export function multiOverlapStrip(
   visitor: OverlapPerson,
@@ -623,44 +714,66 @@ export function multiOverlapStrip(
   now: Date,
 ): MultiSlot[] {
   const everyone = [visitor, ...people];
+  const bounds = visitorDayBounds(visitor.tz, now);
+  const exact = exactOverlapIntervals(everyone, bounds.start, bounds.end);
+  const sideWindows = everyone.map((p) =>
+    personWorkWindows(p, bounds.start, bounds.end),
+  );
+  const segmentIn = (
+    windows: CallInterval[],
+    start: Date,
+    end: Date,
+  ): CallInterval | null => {
+    for (const w of windows) {
+      const s = Math.max(w.start.getTime(), start.getTime());
+      const e = Math.min(w.end.getTime(), end.getTime());
+      if (e > s) return { start: new Date(s), end: new Date(e) };
+    }
+    return null;
+  };
   const vp = zonedParts(visitor.tz, now);
   const slots: MultiSlot[] = [];
   for (let i = 0; i < 48; i++) {
     const hour = Math.floor(i / 2);
     const minute = (i % 2) * 30;
     const utc = zonedTimeToUtc(visitor.tz, vp.year, vp.month, vp.day, hour, minute);
-    const ok = everyone.map((person) => {
-      if (person.off) return false;
-      const p = zonedParts(person.tz, utc);
-      return (
-        (person.ignoreWeekend || !person.weekend.includes(p.weekday)) &&
-        p.hour >= person.workStart &&
-        p.hour < person.workEnd
-      );
+    const slotEnd = new Date(utc.getTime() + 30 * 60000);
+    const segment = segmentIn(exact, utc, slotEnd);
+    const okSegments = sideWindows.map((windows) =>
+      segmentIn(windows, utc, slotEnd),
+    );
+    slots.push({
+      startUtc: utc,
+      ok: sideWindows.map((windows) =>
+        windows.some((w) => utc >= w.start && utc < w.end),
+      ),
+      all: segment !== null,
+      exactStart: segment?.start ?? null,
+      exactEnd: segment?.end ?? null,
+      fill: segment
+        ? (segment.end.getTime() - segment.start.getTime()) / (30 * 60000)
+        : 0,
+      okSegments,
     });
-    slots.push({ startUtc: utc, ok, all: ok.every(Boolean) });
   }
   return slots;
 }
 
-/** Contiguous filled ranges as [startUtc, endUtc) pairs. */
+/** Exact ranges behind a group strip, merged across slot boundaries. */
 export function overlapRangesUtc(
   strip: MultiSlot[],
 ): { start: Date; end: Date }[] {
-  const ranges: { start: Date; end: Date }[] = [];
-  let start: number | null = null;
-  for (let i = 0; i <= strip.length; i++) {
-    const on = i < strip.length && strip[i].all;
-    if (on && start === null) start = i;
-    if (!on && start !== null) {
-      ranges.push({
-        start: strip[start].startUtc,
-        end: new Date(strip[i - 1].startUtc.getTime() + 30 * 60000),
-      });
-      start = null;
+  const merged: CallInterval[] = [];
+  for (const slot of strip) {
+    if (!slot.exactStart || !slot.exactEnd) continue;
+    const last = merged[merged.length - 1];
+    if (last && slot.exactStart.getTime() <= last.end.getTime()) {
+      if (slot.exactEnd.getTime() > last.end.getTime()) last.end = slot.exactEnd;
+    } else {
+      merged.push({ start: slot.exactStart, end: slot.exactEnd });
     }
   }
-  return ranges;
+  return merged;
 }
 
 export interface PersonWindow {
@@ -685,15 +798,21 @@ export function explainOverlap(
   strip: MultiSlot[],
   names: string[],
 ): OverlapExplanation {
+  const dayStart = strip[0]?.startUtc.getTime() ?? 0;
   const windows: PersonWindow[] = names.map((name, person) => {
+    // Exact minutes from each slot's work segment, so a fractional
+    // offset reads as 9:15 to 16:15, never rounded to the half hour.
     const ranges: { startMin: number; endMin: number }[] = [];
-    let start: number | null = null;
-    for (let i = 0; i <= strip.length; i++) {
-      const on = i < strip.length && strip[i].ok[person];
-      if (on && start === null) start = i;
-      if (!on && start !== null) {
-        ranges.push({ startMin: start * 30, endMin: i * 30 });
-        start = null;
+    for (const slot of strip) {
+      const segment = slot.okSegments[person];
+      if (!segment) continue;
+      const startMin = Math.round((segment.start.getTime() - dayStart) / 60000);
+      const endMin = Math.round((segment.end.getTime() - dayStart) / 60000);
+      const last = ranges[ranges.length - 1];
+      if (last && startMin <= last.endMin) {
+        last.endMin = Math.max(last.endMin, endMin);
+      } else {
+        ranges.push({ startMin, endMin });
       }
     }
     // A window wrapping the visitor's midnight shows as two ranges;

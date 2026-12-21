@@ -10,7 +10,7 @@ import {
 } from "react";
 import { Provider } from "react-redux";
 import { ConfigProvider, theme as antdTheme } from "antd";
-import { store } from "@/lib/store";
+import { initHourCycle, store } from "@/lib/store";
 
 export type ThemeMode = "light" | "dark";
 
@@ -78,6 +78,9 @@ export default function Providers({ children }: { children: ReactNode }) {
     setMode(
       document.documentElement.dataset.theme === "dark" ? "dark" : "light",
     );
+    // Saved 12h/24h choice, read once after mount so the first render
+    // matches the server and the selector never disagrees with clocks.
+    store.dispatch(initHourCycle());
   }, []);
 
   const toggle = useCallback(() => {

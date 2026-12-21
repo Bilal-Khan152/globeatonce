@@ -9,6 +9,7 @@ import {
   OverlapPerson,
   SavedPlace,
   explainOverlap,
+  groupOverlapRanges,
   fetchHolidays,
   loadSaved,
   savedId,
@@ -432,7 +433,7 @@ export default function SavedPlaces() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [JSON.stringify(visitor), JSON.stringify(people), now.getDate()],
   );
-  const ranges = overlapRangesUtc(strip);
+  const ranges = groupOverlapRanges(visitor, people, now);
 
   // No filled slot must never be a dead end: name who is off and why, or
   // whose hours miss whose in visitor time, plus the way out.
@@ -760,7 +761,12 @@ export default function SavedPlaces() {
                     title={`${formatShort(visitorTz, s.startUtc, hourCycle)} your time`}
                     style={{
                       height: 26,
-                      background: s.all ? "var(--accent)" : "transparent",
+                      background:
+                        s.fill >= 1
+                          ? "var(--accent)"
+                          : s.fill > 0
+                            ? `linear-gradient(to right, var(--accent) ${Math.round(s.fill * 100)}%, transparent ${Math.round(s.fill * 100)}%)`
+                            : "transparent",
                       border: "1px solid var(--box-border)",
                     }}
                   />
@@ -793,7 +799,7 @@ export default function SavedPlaces() {
               <ul className="mt-4 space-y-2">
                 {ranges.map((r) => (
                   <li key={r.start.toISOString()} className="font-mono-d text-sm">
-                    {formatClock(visitorTz, r.start, hourCycle)}–
+                    {formatShort(visitorTz, r.start, hourCycle)}–
                     {formatClock(visitorTz, r.end, hourCycle)} your time
                     {people.map((person) => (
                       <span key={person.name} className="block opacity-80">

@@ -28,7 +28,6 @@ import {
   offsetMinutes,
   overlapStrip,
   statusNow,
-  stripIntervals,
   zonedParts,
 } from "@/lib/time";
 
@@ -354,15 +353,11 @@ export default function Results() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [place.tz, visitorTz, workStart, workEnd, visitorCountryCode, overlapOptions, dayKey],
   );
-  // One normalized interval set for summary, strip list, share text and
-  // calendar. Each side is labelled with its own place.
-  const todayIntervals = useMemo(() => stripIntervals(strip), [strip]);
   const yourLabel = yourPlace.place
     ? `your time in ${yourPlace.place.cityName}`
     : "your time";
   const intervalText = (w: { start: Date; end: Date }) =>
     formatCallInterval(w, place.tz, place.cityName, visitorTz, yourLabel, hourCycle);
-  const overlapRanges = todayIntervals.map(intervalText);
 
   const todayStr = (() => {
     const p = zonedParts(place.tz, now);
@@ -407,8 +402,12 @@ export default function Results() {
     [place.tz, visitorTz, workStart, workEnd, visitorCountryCode, overlapOptions, minuteKey],
   );
   const nextWindow = callWindows.next;
+  // One exact interval set for summary, strip list, share text and
+  // calendar. Each side is labelled with its own place, and the day
+  // label carries the explicit date in the visitor's own zone.
+  const overlapRanges = callWindows.today.map(intervalText);
   const nextWindowDay = nextWindow
-    ? callDayLabel(place.tz, nextWindow.start, now)
+    ? callDayLabel(visitorTz, nextWindow.start, now)
     : null;
   const bestWindow = nextWindow
     ? `${callWindows.availableNow ? "Available now" : `Next overlap ${nextWindowDay}`}: ${intervalText(nextWindow)}`
@@ -860,7 +859,14 @@ export default function Results() {
                   flex: "1 1 0",
                   minWidth: 0,
                   height: 28,
-                  background: s.overlap ? "var(--accent)" : s.oneSide ? "var(--accent-soft)" : "transparent",
+                  background:
+                    s.fill >= 1
+                      ? "var(--accent)"
+                      : s.fill > 0
+                        ? `linear-gradient(to right, var(--accent) ${Math.round(s.fill * 100)}%, var(--accent-soft) ${Math.round(s.fill * 100)}%)`
+                        : s.oneSide
+                          ? "var(--accent-soft)"
+                          : "transparent",
                   border: "1px solid var(--box-border)",
                 }}
               />
