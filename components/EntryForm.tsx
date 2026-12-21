@@ -203,7 +203,7 @@ export default function EntryForm() {
             onChange={pickFromSearch}
           />
           <p className="mt-1 text-sm opacity-70">
-            Or pick country first below, the old way still works.
+            Or pick a country first below.
           </p>
         </div>
 
