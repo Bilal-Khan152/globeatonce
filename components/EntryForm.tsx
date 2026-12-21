@@ -28,6 +28,9 @@ export default function EntryForm() {
     { id: 0, countryCode: "", cityName: "" },
   ]);
   const [touched, setTouched] = useState(false);
+  // Country + city dropdowns stay collapsed behind a small link.
+  // Search a city is the main field for every place.
+  const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [recent, setRecent] = useState<RecentPlace[]>([]);
   const [saved, setSaved] = useState<SavedPlace[]>([]);
   useEffect(() => {
@@ -115,20 +118,14 @@ export default function EntryForm() {
     dispatch(setPlaces([place]));
   };
 
-  const pickFromSearch = (value: string) => {
+  const pickFromSearch = (rowId: number, value: string) => {
     const [code, cityName] = value.split("|");
     const country = findCountry(code);
     const city = country?.cities.find((x) => x.name === cityName);
     if (!country || !city) return;
-    // Fill the first empty row, else the first row. The country-first
-    // path below stays exactly as it was.
-    setRows((rs) => {
-      const idx = rs.findIndex((r) => !r.countryCode || !r.cityName);
-      const at = idx === -1 ? 0 : idx;
-      return rs.map((r, i) =>
-        i === at ? { ...r, countryCode: code, cityName } : r,
-      );
-    });
+    // Fill this place row only. The country-first path below stays
+    // exactly as it was, and shows the pick.
+    patchRow(rowId, { countryCode: code, cityName });
   };
 
   return (
@@ -186,27 +183,6 @@ export default function EntryForm() {
           </div>
         )}
 
-        <div className="mt-5">
-          <label className="kicker block mb-2" htmlFor="entry-city-search">
-            Search a city
-          </label>
-          <Select
-            id="entry-city-search"
-            className="w-full"
-            showSearch
-            placeholder="Start typing a city, for example London"
-            value={undefined}
-            options={citySearchOptions}
-            filterOption={(input, opt) =>
-              (opt?.search ?? "").includes(input.toLowerCase())
-            }
-            onChange={pickFromSearch}
-          />
-          <p className="mt-1 text-sm opacity-70">
-            Or pick a country first below.
-          </p>
-        </div>
-
         <div className="mt-5 space-y-5">
           {rows.map((row, index) => {
             const country = row.countryCode
@@ -235,6 +211,55 @@ export default function EntryForm() {
                     </Button>
                   </div>
                 )}
+                <div>
+                  <label
+                    className="kicker block mb-2"
+                    htmlFor={`entry-city-search-${row.id}`}
+                  >
+                    Search a city
+                  </label>
+                  <Select
+                    id={`entry-city-search-${row.id}`}
+                    className="w-full"
+                    showSearch
+                    allowClear
+                    placeholder="Start typing a city, for example London"
+                    value={
+                      row.countryCode && row.cityName
+                        ? `${row.countryCode}|${row.cityName}`
+                        : undefined
+                    }
+                    options={citySearchOptions}
+                    filterOption={(input, opt) =>
+                      (opt?.search ?? "").includes(input.toLowerCase())
+                    }
+                    onChange={(v?: string) => {
+                      if (v) pickFromSearch(row.id, v);
+                      else patchRow(row.id, { countryCode: "", cityName: "" });
+                    }}
+                  />
+                  {touched && (!row.countryCode || !row.cityName) && (
+                    <p className="mt-1 text-sm" style={{ color: "var(--accent)" }}>
+                      Pick a city.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    aria-expanded={!!expanded[row.id]}
+                    onClick={() =>
+                      setExpanded((e) => ({ ...e, [row.id]: !e[row.id] }))
+                    }
+                    className="mt-1 cursor-pointer text-sm font-semibold underline decoration-dotted underline-offset-4"
+                    style={{ color: "var(--accent)" }}
+                  >
+                    {expanded[row.id]
+                      ? "Hide country pick"
+                      : "Pick by country instead"}
+                  </button>
+                </div>
+
+                {expanded[row.id] && (
+                <>
                 <div>
                   <label
                     className="kicker block mb-2"
@@ -291,6 +316,8 @@ export default function EntryForm() {
                     </p>
                   )}
                 </div>
+                </>
+                )}
 
               </div>
             );
