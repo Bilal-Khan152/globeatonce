@@ -529,6 +529,10 @@ export default function SavedPlaces() {
         <h2 className="font-serif-d text-4xl sm:text-5xl font-black leading-none mt-1">
           Saved places
         </h2>
+        <p className="mt-1 text-sm opacity-70">
+          Status is estimated from typical hours and weekends, not live
+          presence. Hours changed by hand are marked where they apply.
+        </p>
       </div>
 
       {saved.length === 0 ? (

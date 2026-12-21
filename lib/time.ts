@@ -202,6 +202,24 @@ export interface OverlapSlot {
   oneSide: boolean;
 }
 
+/** YYYY-MM-DD for an instant in a zone. */
+export function dateStrInZone(tz: string, date: Date): string {
+  const p = zonedParts(tz, date);
+  return `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+}
+
+export interface OverlapOptions {
+  /** Holiday dates (YYYY-MM-DD) on each side. A slot on a holiday on
+   *  either side is never an overlap, so summary, strip, share text and
+   *  calendar all agree. Unknown holiday data passes no set and the UI
+   *  says the check is still running instead of guessing. */
+  targetHolidays?: ReadonlySet<string>;
+  visitorHolidays?: ReadonlySet<string>;
+  /** Typical working day shape, ignoring weekend and holidays. Used only
+   *  to explain what overlap would look like on a working day. */
+  ignoreDaysOff?: boolean;
+}
+
 /**
  * 48 half-hour slots of the target city's current local day, marking where
  * 9-to-5 style work hours overlap in both places.
@@ -216,6 +234,7 @@ export function overlapStrip(
   tEnd: number,
   vStart = 9,
   vEnd = 17,
+  options: OverlapOptions = {},
 ): OverlapSlot[] {
   const tp = zonedParts(targetTz, now);
   const slots: OverlapSlot[] = [];
@@ -225,13 +244,138 @@ export function overlapStrip(
     const utc = zonedTimeToUtc(targetTz, tp.year, tp.month, tp.day, hour, minute);
     const t = zonedParts(targetTz, utc);
     const v = zonedParts(visitorTz, utc);
-    const tOk =
-      !tWeekend.includes(t.weekday) && t.hour >= tStart && t.hour < tEnd;
-    const vOk =
-      !vWeekend.includes(v.weekday) && v.hour >= vStart && v.hour < vEnd;
+    const tOff =
+      !options.ignoreDaysOff &&
+      (tWeekend.includes(t.weekday) ||
+        (options.targetHolidays?.has(dateStrInZone(targetTz, utc)) ?? false));
+    const vOff =
+      !options.ignoreDaysOff &&
+      (vWeekend.includes(v.weekday) ||
+        (options.visitorHolidays?.has(dateStrInZone(visitorTz, utc)) ?? false));
+    const tOk = !tOff && t.hour >= tStart && t.hour < tEnd;
+    const vOk = !vOff && v.hour >= vStart && v.hour < vEnd;
     slots.push({ startUtc: utc, overlap: tOk && vOk, oneSide: tOk !== vOk });
   }
   return slots;
+}
+
+/** One normalized call window. Every display (summary, strip list, share
+ *  text, calendar) formats this same interval, never its own maths. */
+export interface CallInterval {
+  start: Date;
+  end: Date;
+}
+
+/** Contiguous overlap slots as merged intervals. */
+export function stripIntervals(strip: OverlapSlot[]): CallInterval[] {
+  const out: CallInterval[] = [];
+  let start: number | null = null;
+  for (let i = 0; i <= strip.length; i++) {
+    const on = i < strip.length && strip[i].overlap;
+    if (on && start === null) start = i;
+    if (!on && start !== null) {
+      out.push({
+        start: strip[start].startUtc,
+        end: new Date(strip[i - 1].startUtc.getTime() + 30 * 60000),
+      });
+      start = null;
+    }
+  }
+  return out;
+}
+
+export interface CallWindowSearch {
+  /** Overlap intervals in the target place's current local day. */
+  today: CallInterval[];
+  /** Window open right now, if any. */
+  availableNow: CallInterval | null;
+  /** First window that has not ended yet (the open one, or the next). */
+  next: CallInterval | null;
+  /** Today's windows that already ended. Shown as past, never as the
+   *  main recommendation. */
+  pastToday: CallInterval[];
+}
+
+/**
+ * Find the next useful call window: today first, then day by day up to
+ * 14 days ahead, skipping weekends and holidays on both sides. The same
+ * strip maths as the day view, so the answer cannot disagree with it.
+ */
+export function findCallWindows(
+  targetTz: string,
+  visitorTz: string,
+  now: Date,
+  tWeekend: number[],
+  vWeekend: number[],
+  tStart: number,
+  tEnd: number,
+  vStart = 9,
+  vEnd = 17,
+  options: OverlapOptions = {},
+): CallWindowSearch {
+  const today = stripIntervals(
+    overlapStrip(targetTz, visitorTz, now, tWeekend, vWeekend, tStart, tEnd, vStart, vEnd, options),
+  );
+  const availableNow =
+    today.find((w) => now >= w.start && now < w.end) ?? null;
+  const pastToday = today.filter((w) => w.end <= now);
+  let next: CallInterval | null =
+    availableNow ?? today.find((w) => w.start > now) ?? null;
+  for (let d = 1; d <= 14 && !next; d++) {
+    const anchor = new Date(now.getTime() + d * 86400000);
+    const intervals = stripIntervals(
+      overlapStrip(targetTz, visitorTz, anchor, tWeekend, vWeekend, tStart, tEnd, vStart, vEnd, options),
+    );
+    next = intervals.find((w) => w.end > now) ?? null;
+  }
+  return { today, availableNow, next, pastToday };
+}
+
+/** Clock without seconds, in one zone. */
+export function formatHMInZone(
+  tz: string,
+  date: Date,
+  cycle: HourCycle = "h23",
+): string {
+  return dtf(cycle === "h12" ? "en-US" : "en-GB", {
+    timeZone: tz,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: cycle,
+  }).format(date);
+}
+
+/**
+ * One interval in both local times, each side labelled with its place.
+ * This is the only way call windows are written, so a start in one zone
+ * can never be paired with an end in the other.
+ */
+export function formatCallInterval(
+  interval: CallInterval,
+  aTz: string,
+  aLabel: string,
+  bTz: string,
+  bLabel: string,
+  cycle: HourCycle = "h23",
+): string {
+  const side = (tz: string, label: string) =>
+    `${formatHMInZone(tz, interval.start, cycle)} to ${formatHMInZone(tz, interval.end, cycle)} ${label}`;
+  return `${side(aTz, aLabel)} · ${side(bTz, bLabel)}`;
+}
+
+/** "today", "tomorrow", or a weekday date, for a window start in a zone. */
+export function callDayLabel(tz: string, start: Date, now: Date): string {
+  const startDay = dateStrInZone(tz, start);
+  const today = dateStrInZone(tz, now);
+  if (startDay === today) return "today";
+  const tomorrow = dateStrInZone(tz, new Date(now.getTime() + 86400000));
+  if (startDay === tomorrow) return "tomorrow";
+  return dtf("en-GB", {
+    timeZone: tz,
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+  }).format(start);
 }
 
 export function hourLabel(h: number, cycle: HourCycle = "h23"): string {

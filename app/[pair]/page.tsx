@@ -12,7 +12,7 @@ import { notFound } from "next/navigation";
 import PairClocks from "@/components/PairClocks";
 import { DAY_NAMES } from "@/lib/data";
 import { HOLIDAYS_BACKUP } from "@/lib/holidays-backup";
-import { refineClockChange } from "@/lib/pro";
+import { normalizeHoliday, refineClockChange } from "@/lib/pro";
 import {
   OG_IMAGE,
   OG_IMAGE_META,
@@ -24,6 +24,9 @@ import {
   type PairCity,
 } from "@/lib/seo-pairs";
 import {
+  callDayLabel,
+  findCallWindows,
+  formatCallInterval,
   formatClock,
   formatDateLine,
   formatOffset,
@@ -32,7 +35,6 @@ import {
   offsetMinutes,
   statusNow,
   zonedParts,
-  zonedTimeToUtc,
 } from "@/lib/time";
 
 export const dynamicParams = true;
@@ -78,42 +80,41 @@ function weekendText(p: PairCity): string {
   return days.map((d) => DAY_NAMES[d]).join(" and ");
 }
 
-/** Overlap of both sides' typical working hours across the from-city's
- *  current local day, as merged ranges in from-city time. */
-function bestCallWindows(pair: CityPair, now: Date, ignoreWeekend = false): string[] {
-  const fp = zonedParts(pair.from.city.tz, now);
-  const ranges: { start: Date; end: Date }[] = [];
-  let open: Date | null = null;
-  for (let i = 0; i <= 48; i++) {
-    const hour = Math.floor(i / 2);
-    const minute = (i % 2) * 30;
-    const utc =
-      i === 48
-        ? zonedTimeToUtc(pair.from.city.tz, fp.year, fp.month, fp.day + 1, 0)
-        : zonedTimeToUtc(pair.from.city.tz, fp.year, fp.month, fp.day, hour, minute);
-    let ok = false;
-    if (i < 48) {
-      const f = zonedParts(pair.from.city.tz, utc);
-      const t = zonedParts(pair.to.city.tz, utc);
-      ok =
-        (ignoreWeekend || !pair.from.country.weekend.includes(f.weekday)) &&
-        f.hour >= pair.from.country.workStart &&
-        f.hour < pair.from.country.workEnd &&
-        (ignoreWeekend || !pair.to.country.weekend.includes(t.weekday)) &&
-        t.hour >= pair.to.country.workStart &&
-        t.hour < pair.to.country.workEnd;
-    }
-    if (ok && !open) open = utc;
-    if (!ok && open) {
-      ranges.push({ start: open, end: utc });
-      open = null;
-    }
-  }
-  const fmt = (tz: string, d: Date) =>
-    formatClock(tz, d, "h12").replace(/:\d{2}(?=\s[AP]M)/, "");
-  return ranges.map(
-    (r) =>
-      `${fmt(pair.from.city.tz, r.start)} to ${fmt(pair.from.city.tz, r.end)} ${pair.from.city.name} time (${fmt(pair.to.city.tz, r.start)} to ${fmt(pair.to.city.tz, r.end)} in ${pair.to.city.name})`,
+/** Overlap windows from the same shared calculation as the app detail
+ *  page, holidays on both sides included, so the two pages agree. */
+function callWindows(
+  pair: CityPair,
+  now: Date,
+  fromHolidays: ReadonlySet<string>,
+  toHolidays: ReadonlySet<string>,
+  ignoreDaysOff = false,
+) {
+  return findCallWindows(
+    pair.to.city.tz,
+    pair.from.city.tz,
+    now,
+    pair.to.country.weekend,
+    pair.from.country.weekend,
+    pair.to.country.workStart,
+    pair.to.country.workEnd,
+    pair.from.country.workStart,
+    pair.from.country.workEnd,
+    {
+      targetHolidays: toHolidays,
+      visitorHolidays: fromHolidays,
+      ignoreDaysOff,
+    },
+  );
+}
+
+function windowText(pair: CityPair, w: { start: Date; end: Date }): string {
+  return formatCallInterval(
+    w,
+    pair.from.city.tz,
+    `${pair.from.city.name} time`,
+    pair.to.city.tz,
+    `in ${pair.to.city.name}`,
+    "h12",
   );
 }
 
@@ -125,7 +126,10 @@ interface NextHoliday {
 /** Next public holiday for a country, server-side. Embedded backup for the
  *  10 countries Nager.Date lacks; otherwise Nager.Date with a day-long
  *  cache. Any failure returns null — the page says so, never invents. */
-async function holidayList(p: PairCity, now: Date): Promise<NextHoliday[]> {
+async function holidayList(
+  p: PairCity,
+  now: Date,
+): Promise<NextHoliday[] | null> {
   const parts = zonedParts(p.city.tz, now);
   const backup = HOLIDAYS_BACKUP[p.country.code];
   let list: NextHoliday[] = [];
@@ -151,9 +155,12 @@ async function holidayList(p: PairCity, now: Date): Promise<NextHoliday[]> {
         }
       }),
     );
-    list = fetched.flat();
+    if (fetched.every((f) => f === null)) return null;
+    list = fetched.flatMap((f) => f ?? []);
   }
-  return list.sort((a, b) => a.date.localeCompare(b.date));
+  return list
+    .map((h) => normalizeHoliday(p.country.code, h))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 function localToday(p: PairCity, now: Date): string {
@@ -161,8 +168,14 @@ function localToday(p: PairCity, now: Date): string {
   return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
 }
 
-function holidayLine(p: PairCity, h: NextHoliday | null): string {
-  if (!h) return `Next holiday in ${p.country.name}: not listed in our data.`;
+function holidayLine(
+  p: PairCity,
+  h: NextHoliday | null,
+  unavailable: boolean,
+): string {
+  if (unavailable)
+    return `Holidays in ${p.country.name}: not available right now, so today is not confirmed.`;
+  if (!h) return `Next holiday in ${p.country.name}: none listed.`;
   const date = new Date(`${h.date}T12:00:00Z`).toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",
@@ -229,11 +242,13 @@ export default async function PairPage({
 
   const now = new Date();
   const gap = gapText(pair, now);
-  const windows = bestCallWindows(pair, now);
-  const [fromHolidays, toHolidays] = await Promise.all([
+  const [fromHolidayList, toHolidayList] = await Promise.all([
     holidayList(pair.from, now),
     holidayList(pair.to, now),
   ]);
+  const fromHolidays = fromHolidayList ?? [];
+  const toHolidays = toHolidayList ?? [];
+  const holidaysUnavailable = fromHolidayList === null || toHolidayList === null;
   const fromToday = localToday(pair.from, now);
   const toToday = localToday(pair.to, now);
   const fromHoliday = fromHolidays.find((h) => h.date >= fromToday) ?? null;
@@ -247,9 +262,30 @@ export default async function PairPage({
   const toWeekend = pair.to.country.weekend.includes(
     zonedParts(pair.to.city.tz, now).weekday,
   );
-  const weekdayWindows = windows.length ? windows : bestCallWindows(pair, now, true);
+  const search = callWindows(
+    pair,
+    now,
+    new Set(fromHolidays.map((h) => h.date)),
+    new Set(toHolidays.map((h) => h.date)),
+  );
+  const nextWindow = search.next;
+  const nextDay = nextWindow
+    ? callDayLabel(pair.to.city.tz, nextWindow.start, now)
+    : null;
   const bestCallText = (() => {
-    if (windows.length) return windows.join("; ") + ".";
+    if (holidaysUnavailable) {
+      return "Holiday data is not available right now, so the call window is not confirmed. Open the full page to check again.";
+    }
+    if (search.availableNow) {
+      return `Available now: ${windowText(pair, search.availableNow)}.`;
+    }
+    if (nextWindow) {
+      const past =
+        search.pastToday.length > 0
+          ? "Today's earlier overlap already ended. "
+          : "";
+      return `${past}Next overlap ${nextDay}: ${windowText(pair, nextWindow)}.`;
+    }
     const reasons: string[] = [];
     if (fromWeekend && toWeekend) reasons.push("Weekend in both places today");
     else if (fromWeekend) reasons.push(`Weekend in ${pair.from.city.name} today`);
@@ -258,13 +294,17 @@ export default async function PairPage({
       reasons.push(`Public holiday in ${pair.from.city.name} today (${fromHolidayToday.name})`);
     if (toHolidayToday)
       reasons.push(`Public holiday in ${pair.to.city.name} today (${toHolidayToday.name})`);
+    const workingDay = callWindows(pair, now, new Set(), new Set(), true);
+    const shape = workingDay.today[0]
+      ? windowText(pair, workingDay.today[0])
+      : null;
     if (reasons.length) {
-      const head = `${reasons.join(". ")}. No working overlap.`;
-      return weekdayWindows.length
-        ? `${head} On a working day, overlap is ${weekdayWindows.join("; ")}.`
+      const head = `${reasons.join(". ")}. No working overlap in the next 14 days.`;
+      return shape
+        ? `${head} On a working day, overlap is ${shape}.`
         : `${head} Their typical working hours do not overlap on working days either. Someone has to bend a little.`;
     }
-    return `Typical working hours in ${pair.from.city.name} and ${pair.to.city.name} never overlap. Someone has to bend a little.`;
+    return `Typical working hours in ${pair.from.city.name} and ${pair.to.city.name} do not overlap. Someone has to bend a little.`;
   })();
   const related = relatedPairs(pair);
   const detailHref = (open: PairCity, other: PairCity) =>
@@ -299,9 +339,7 @@ export default async function PairPage({
         name: `What is the best time to call ${pair.to.city.name} from ${pair.from.city.name}?`,
         acceptedAnswer: {
           "@type": "Answer",
-          text: windows.length
-            ? `Today, working hours overlap ${windows.join(" and ")}.`
-            : bestCallText,
+          text: bestCallText,
         },
       },
     ],
@@ -388,9 +426,9 @@ export default async function PairPage({
 
         <div className="mt-5 grid gap-5 lg:grid-cols-3">
           {[
-            { p: pair.from, s: fromSide, h: fromHoliday },
-            { p: pair.to, s: toSide, h: toHoliday },
-          ].map(({ p, s, h }) => (
+            { p: pair.from, s: fromSide, h: fromHoliday, unavailable: fromHolidayList === null },
+            { p: pair.to, s: toSide, h: toHoliday, unavailable: toHolidayList === null },
+          ].map(({ p, s, h, unavailable }) => (
             <section key={p.slug} className="card p-5 sm:p-6">
               <p className="kicker" style={{ color: "var(--accent)" }}>
                 {p.city.name} right now
@@ -398,17 +436,24 @@ export default async function PairPage({
               <h2 className="font-serif-d mt-1 text-2xl font-bold">{s.status}</h2>
               <p className="mt-2 text-sm leading-6">
                 Weekend: {s.weekend}. Typical working hours: {s.hours}.
+                Status is estimated from this schedule, not live presence.
               </p>
-              <p className="mt-2 text-sm leading-6">{holidayLine(p, h)}</p>
+              <p className="mt-2 text-sm leading-6">
+                {holidayLine(p, h, unavailable)}
+              </p>
             </section>
           ))}
 
           <section className="card p-5 sm:p-6">
             <p className="kicker" style={{ color: "var(--accent)" }}>
-              Best time to call today
+              Find a call window
             </p>
             <h2 className="font-serif-d mt-1 text-2xl font-bold">
-              {windows.length ? "Working hours overlap" : "No overlap today"}
+              {search.availableNow
+                ? "Available now"
+                : nextWindow
+                  ? `Next overlap ${nextDay}`
+                  : "No overlap"}
             </h2>
             <p className="mt-2 text-sm leading-6">{bestCallText}</p>
             {clockNote && <p className="mt-2 text-sm leading-6">{clockNote}</p>}
