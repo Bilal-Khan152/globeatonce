@@ -32,9 +32,11 @@ import {
   formatOffset,
   hourLabel,
   nextClockChange,
+  formatHMInZone,
   offsetMinutes,
   statusNow,
   zonedParts,
+  zonedTimeToUtc,
 } from "@/lib/time";
 
 export const dynamicParams = true;
@@ -213,7 +215,7 @@ export async function generateMetadata({
   const now = new Date();
   const gap = gapText(pair, now);
   const title = `${pair.from.city.name} to ${pair.to.city.name} Time Difference | Globe At Once`;
-  const description = `${gap.sentence} Live clocks, working hours, best time to call, holidays and clock changes for ${pair.from.city.name} (${pair.from.country.name}) and ${pair.to.city.name} (${pair.to.country.name}).`;
+  const description = `${gap.sentence} What time is it in ${pair.to.city.name}? Live clocks, time zone converter, working hours, best time to call and public holidays for ${pair.from.city.name} and ${pair.to.city.name}.`;
   const url = `${SITE_URL}/${pair.slug}`;
   return {
     title,
@@ -325,22 +327,67 @@ export default async function PairPage({
   const fromSide = side(pair.from);
   const toSide = side(pair.to);
 
+  // Time zone converter rows: common hours in the from city, converted
+  // with the real offsets for today, so each pair page carries its own
+  // numbers instead of the same words with names swapped.
+  const fromParts = zonedParts(pair.from.city.tz, now);
+  const convertRows = [9, 12, 17].map((h) => {
+    const utc = zonedTimeToUtc(
+      pair.from.city.tz,
+      fromParts.year,
+      fromParts.month,
+      fromParts.day,
+      h,
+      0,
+    );
+    return {
+      from: formatHMInZone(pair.from.city.tz, utc, "h12"),
+      to: formatHMInZone(pair.to.city.tz, utc, "h12"),
+      toDate: formatDateLine(pair.to.city.tz, utc),
+    };
+  });
+
+  const faqs = [
+    {
+      q: `What is the time difference between ${pair.from.city.name} and ${pair.to.city.name}?`,
+      a: `${gap.sentence} ${pair.from.city.name}, ${pair.from.country.name} is ${fromSide.offset} and ${pair.to.city.name}, ${pair.to.country.name} is ${toSide.offset}.`,
+    },
+    {
+      q: `What time is it in ${pair.to.city.name} right now?`,
+      a: `The live clock at the top of this page shows the current time and date in ${pair.to.city.name}. Right now it is ${toSide.status.toLowerCase()} there, based on typical working hours of ${toSide.hours}.`,
+    },
+    {
+      q: `What is the best time to call ${pair.to.city.name} from ${pair.from.city.name}?`,
+      a: bestCallText,
+    },
+    {
+      q: `What are the working hours in ${pair.from.city.name} and ${pair.to.city.name}?`,
+      a: `Typical working hours are ${fromSide.hours} in ${pair.from.city.name} (weekend: ${fromSide.weekend}) and ${toSide.hours} in ${pair.to.city.name} (weekend: ${toSide.weekend}). Public holidays on both sides count in the call window above.`,
+    },
+  ];
+
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: [
+    "@graph": [
       {
-        "@type": "Question",
-        name: `What is the time difference between ${pair.from.city.name} and ${pair.to.city.name}?`,
-        acceptedAnswer: { "@type": "Answer", text: gap.sentence },
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: `${pair.from.city.name} to ${pair.to.city.name} Time Difference`,
+            item: `${SITE_URL}/${pair.slug}`,
+          },
+        ],
       },
       {
-        "@type": "Question",
-        name: `What is the best time to call ${pair.to.city.name} from ${pair.from.city.name}?`,
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: bestCallText,
-        },
+        "@type": "FAQPage",
+        mainEntity: faqs.map((f) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
       },
     ],
   };
@@ -402,7 +449,14 @@ export default async function PairPage({
             ← Back to Globe At Once
           </Link>
         </div>
-        <h1 className="font-serif-d mt-5 text-4xl font-bold leading-tight sm:text-5xl">
+        <nav aria-label="Breadcrumb" className="mt-5 text-sm">
+          <Link href="/" className="underline">Home</Link>
+          <span aria-hidden="true"> / </span>
+          <span aria-current="page">
+            {pair.from.city.name} to {pair.to.city.name} time difference
+          </span>
+        </nav>
+        <h1 className="font-serif-d mt-3 text-4xl font-bold leading-tight sm:text-5xl">
           {pair.from.city.name} to {pair.to.city.name} Time Difference
         </h1>
         <p className="mt-3 max-w-3xl text-lg sm:text-xl">
@@ -481,6 +535,40 @@ export default async function PairPage({
               </Link>
             ))}
           </div>
+        </div>
+
+        <section className="card mt-5 p-5 sm:p-6">
+          <p className="kicker" style={{ color: "var(--accent)" }}>
+            Time zone converter
+          </p>
+          <h2 className="font-serif-d mt-1 text-2xl font-bold">
+            {pair.from.city.name} time in {pair.to.city.name}
+          </h2>
+          <ul className="mt-3 space-y-2 leading-7">
+            {convertRows.map((r) => (
+              <li key={r.from}>
+                {r.from} in {pair.from.city.name} is {r.to} in{" "}
+                {pair.to.city.name} ({r.toDate}).
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm leading-6">
+            Converted with today&apos;s offsets, {fromSide.offset} for{" "}
+            {pair.from.city.name} and {toSide.offset} for {pair.to.city.name}.
+            {clockNote ? ` ${clockNote}` : ""}
+          </p>
+        </section>
+
+        <h2 className="font-serif-d mt-10 text-3xl font-bold">
+          {pair.from.city.name} and {pair.to.city.name}, answered
+        </h2>
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          {faqs.map((f) => (
+            <section key={f.q} className="card p-5 sm:p-6">
+              <h3 className="font-serif-d text-xl font-bold">{f.q}</h3>
+              <p className="mt-2 text-sm leading-6">{f.a}</p>
+            </section>
+          ))}
         </div>
 
         <nav aria-label="Related time differences" className="mt-8">
