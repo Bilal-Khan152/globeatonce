@@ -24,14 +24,14 @@ const sans = Archivo({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Globe At Once: know their time before you write",
+  title: "Time Difference Calculator and World Clock | Globe At Once",
   description:
-    "One page for the time, date, holidays, working hours and money of any place in the world, so you know their time before you write.",
+    "Free time difference calculator and world clock. See the current time, working hours, public holidays and best time to call any place in the world.",
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Globe At Once: know their time before you write",
+    title: "Time Difference Calculator and World Clock | Globe At Once",
     description:
-      "One page for the time, date, holidays, working hours and money of any place in the world, so you know their time before you write.",
+      "Free time difference calculator and world clock. See the current time, working hours, public holidays and best time to call any place in the world.",
     url: SITE_URL,
     type: "website",
     siteName: "Globe At Once",
@@ -39,9 +39,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Globe At Once: know their time before you write",
+    title: "Time Difference Calculator and World Clock | Globe At Once",
     description:
-      "One page for the time, date, holidays, working hours and money of any place in the world, so you know their time before you write.",
+      "Free time difference calculator and world clock. See the current time, working hours, public holidays and best time to call any place in the world.",
     images: [OG_IMAGE],
   },
 };

@@ -3,14 +3,14 @@ import type { ReactNode } from "react";
 import { OG_IMAGE, OG_IMAGE_META, SITE_URL } from "@/lib/seo-pairs";
 
 export const metadata: Metadata = {
-  title: "Check a place | Globe At Once",
+  title: "World Clock and Time Zone Converter | Globe At Once",
   description:
-    "Pick a country and city. See the local time, date, holidays, working hours, best time to call and money there, in one glance.",
+    "What time is it there? Search a city to see the current time, date, working hours, public holidays, best time to call and money, in one glance.",
   alternates: { canonical: `${SITE_URL}/app` },
   openGraph: {
-    title: "Check a place | Globe At Once",
+    title: "World Clock and Time Zone Converter | Globe At Once",
     description:
-      "Pick a country and city. See their time, date, holidays and money in one glance.",
+      "Search a city. See the current time, working hours, public holidays and best time to call, in one glance.",
     url: `${SITE_URL}/app`,
     type: "website",
     siteName: "Globe At Once",
@@ -18,9 +18,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Check a place | Globe At Once",
+    title: "World Clock and Time Zone Converter | Globe At Once",
     description:
-      "Pick a country and city. See their time, date, holidays and money in one glance.",
+      "Search a city. See the current time, working hours, public holidays and best time to call, in one glance.",
     images: [OG_IMAGE],
   },
 };

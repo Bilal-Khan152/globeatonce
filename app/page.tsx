@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import InfoShell from "@/components/InfoShell";
 import WorldMap from "@/components/WorldMap";
-import { ENTRY_PAIR_LINKS, OG_IMAGE, OG_IMAGE_META, SITE_URL } from "@/lib/seo-pairs";
+import { HOME_PAIR_LINKS, OG_IMAGE, OG_IMAGE_META, SITE_URL } from "@/lib/seo-pairs";
 
 export const metadata: Metadata = {
-  title: "Globe At Once: know their time before you write",
+  title: "Time Difference Calculator and World Clock | Globe At Once",
   description:
-    "Why Globe At Once exists. One page for the time, date, holidays, working hours and money of any place in the world, so you know their time before you write.",
+    "Free time difference calculator and world clock. What time is it there? See working hours, public holidays, clock changes and the best time to call, in one glance.",
   alternates: { canonical: SITE_URL },
   openGraph: {
-    title: "Globe At Once: know their time before you write",
+    title: "Time Difference Calculator and World Clock | Globe At Once",
     description:
-      "One page for the time, date, holidays, working hours and money of any place in the world.",
+      "What time is it there? Working hours, public holidays and the best time to call, in one glance.",
     url: SITE_URL,
     type: "website",
     siteName: "Globe At Once",
@@ -20,9 +20,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Globe At Once: know their time before you write",
+    title: "Time Difference Calculator and World Clock | Globe At Once",
     description:
-      "One page for the time, date, holidays, working hours and money of any place in the world.",
+      "What time is it there? Working hours, public holidays and the best time to call, in one glance.",
     images: [OG_IMAGE],
   },
 };
@@ -69,6 +69,58 @@ const DIFFERENT: { title: string; text: string }[] = [
   },
 ];
 
+const FAQS: { q: string; a: string }[] = [
+  {
+    q: "How do I find the time difference between two cities?",
+    a: "Search a city and Globe At Once compares it with your place. You see the exact gap in hours and minutes, both live clocks, and whether the other city is ahead or behind you.",
+  },
+  {
+    q: "What is the best time to call someone in another country?",
+    a: "The best time to call is when both sides are inside working hours and neither side has a weekend or public holiday. Globe At Once works this out for you and shows the next open window with both local times.",
+  },
+  {
+    q: "Does it show public holidays and working hours?",
+    a: "Yes. Each place shows its typical working hours, weekend days, next public holidays and the next clock change, so a free hour on paper is never a holiday in real life.",
+  },
+  {
+    q: "Can I convert a meeting time between time zones?",
+    a: "Yes. City pages convert common hours both ways, and the full page checks any place against yours. Share links carry the same answer, so the other person sees it in their own time.",
+  },
+  {
+    q: "Is Globe At Once free?",
+    a: "Yes. It is free, open source, and needs no account or sign-up. Saved places stay in your own browser.",
+  },
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      name: "Globe At Once",
+      url: SITE_URL,
+      description:
+        "Time difference calculator and world clock with working hours, public holidays and best time to call.",
+    },
+    {
+      "@type": "WebApplication",
+      name: "Globe At Once",
+      url: `${SITE_URL}/app`,
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: "Any",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: FAQS.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: f.a },
+      })),
+    },
+  ],
+};
+
 const ctaStyle = {
   borderColor: "var(--ink)",
   background: "var(--accent)",
@@ -85,6 +137,10 @@ const quietStyle = {
 export default function HomePage() {
   return (
     <InfoShell showBack={false}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div className="grid items-center gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10">
         <div>
       <p className="kicker mt-8" style={{ color: "var(--accent)" }}>
@@ -97,7 +153,9 @@ export default function HomePage() {
         Globe At Once exists for one simple moment. You are about to call or
         write to someone in another country, and you stop and think: what
         time is it there? Are they working? Is it their weekend, or a public
-        holiday? One page answers all of it, in one glance.
+        holiday? One page answers all of it, in one glance. A free time
+        difference calculator, world clock and time zone converter, built
+        around one question: is now a good time to reach them?
       </p>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Link
@@ -182,7 +240,7 @@ export default function HomePage() {
           Popular time differences
         </p>
         <ul className="mt-3 flex flex-wrap gap-2">
-          {ENTRY_PAIR_LINKS.map((r) => (
+          {HOME_PAIR_LINKS.map((r) => (
             <li key={r.slug}>
               <Link
                 href={`/${r.slug}`}
@@ -195,6 +253,18 @@ export default function HomePage() {
           ))}
         </ul>
       </nav>
+
+      <h2 className="font-serif-d mt-12 text-3xl font-bold">
+        Time difference questions, answered
+      </h2>
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        {FAQS.map((f) => (
+          <section key={f.q} className="card p-5 sm:p-6">
+            <h3 className="font-serif-d text-xl font-bold">{f.q}</h3>
+            <p className="mt-2 text-sm leading-6">{f.a}</p>
+          </section>
+        ))}
+      </div>
 
       <section className="card-dashed mt-12 p-5 sm:p-6">
         <p className="kicker" style={{ color: "var(--accent)" }}>

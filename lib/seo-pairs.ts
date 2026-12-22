@@ -203,6 +203,14 @@ export function relatedPairLinksFor(countryCode: string, cityName: string, limit
   return out;
 }
 
+/** Popular pair links for the homepage: more internal doors for search. */
+export const HOME_PAIR_LINKS: CityPair[] = [
+  "lahore-to-london", "lahore-to-new-york", "karachi-to-dubai", "delhi-to-london",
+  "london-to-new-york", "dubai-to-london", "singapore-to-london", "sydney-to-london",
+  "new-york-to-london", "london-to-dubai", "toronto-to-london", "delhi-to-dubai",
+  "mumbai-to-london", "tokyo-to-new-york", "sydney-to-new-york", "karachi-to-london",
+].map((slug) => resolvePairSlug(slug)).filter((p): p is CityPair => p !== null);
+
 /** Popular pair links for the entry screen. */
 export const ENTRY_PAIR_LINKS: CityPair[] = [
   "lahore-to-london", "lahore-to-new-york", "karachi-to-dubai", "delhi-to-london",
