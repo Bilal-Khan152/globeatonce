@@ -7,6 +7,7 @@ import { Button, DatePicker, Dropdown, InputNumber, Select } from "antd";
 import dayjs from "dayjs";
 import { useDispatch, useSelector } from "react-redux";
 import { DAY_NAMES, findCountry } from "@/lib/data";
+import { trackEvent } from "@/lib/analytics";
 import {
   AppDispatch,
   RootState,
@@ -441,6 +442,7 @@ export default function Results() {
         });
     setSavedList(next);
     persistSaved(next);
+    if (!placeSaved) trackEvent("place_saved");
   };
 
   const copyLink = async () => {
@@ -463,6 +465,7 @@ export default function Results() {
       document.execCommand("copy");
       ta.remove();
     }
+    trackEvent("share_copied", { places: 1 });
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
