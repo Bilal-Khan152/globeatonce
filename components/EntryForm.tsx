@@ -12,6 +12,7 @@ import {
   persistRecent,
 } from "@/lib/pro";
 import { setPlaces, AppDispatch } from "@/lib/store";
+import { trackEvent } from "@/lib/analytics";
 
 const MAX_PLACES = 6;
 
@@ -102,6 +103,7 @@ export default function EntryForm() {
       return true;
     });
     persistRecent(unique);
+    trackEvent("place_checked", { places: unique.length });
     dispatch(setPlaces(unique));
   };
 

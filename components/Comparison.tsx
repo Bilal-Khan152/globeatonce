@@ -17,6 +17,7 @@ import {
   sameYourPlace,
   savedId,
 } from "@/lib/pro";
+import { trackEvent } from "@/lib/analytics";
 import {
   AppDispatch,
   PlaceInput,
@@ -103,6 +104,7 @@ export default function Comparison() {
       : addSaved(savedList, { ...p });
     setSavedList(next);
     persistSaved(next);
+    if (!isSaved(savedList, p)) trackEvent("place_saved");
   };
 
   const copyLink = async () => {
@@ -123,6 +125,7 @@ export default function Comparison() {
       document.execCommand("copy");
       ta.remove();
     }
+    trackEvent("share_copied", { places: places.length });
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
@@ -161,7 +164,7 @@ export default function Comparison() {
           </Button>
           <Button
             className="calendar-btn"
-            onClick={() => dispatch(openGroupCall(places))}
+            onClick={() => { trackEvent("group_call_opened", { places: places.length }); dispatch(openGroupCall(places)); }}
           >
             Group call time
           </Button>
