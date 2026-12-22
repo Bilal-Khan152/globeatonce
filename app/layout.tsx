@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, IBM_Plex_Mono, Archivo } from "next/font/google";
 import { AntdRegistry } from "@ant-design/nextjs-registry";
+import Script from "next/script";
 import Providers from "./providers";
 import { OG_IMAGE, OG_IMAGE_META, SITE_URL } from "@/lib/seo-pairs";
 import "./globals.css";
@@ -67,6 +68,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AntdRegistry>
           <Providers>{children}</Providers>
         </AntdRegistry>
+        {/* Google Analytics: visitor counts and countries only.
+            The measurement ID is public by design. See /privacy. */}
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-2EVFRX3N8D"
+          strategy="afterInteractive"
+        />
+        <Script id="google-analytics" strategy="afterInteractive">
+          {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-2EVFRX3N8D');`}
+        </Script>
       </body>
     </html>
   );
