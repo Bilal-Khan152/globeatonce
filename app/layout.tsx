@@ -25,17 +25,21 @@ const sans = Archivo({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Time Difference Calculator and World Clock | Globe At Once",
+  applicationName: "Globe At Once",
+  authors: [{ name: "Muhammad Bilal", url: "https://muhammad-bilal-engineer.vercel.app/" }],
+  creator: "Muhammad Bilal",
+  publisher: "Muhammad Bilal",
+  title: "Globe At Once | Time Difference Calculator and World Clock",
   description:
-    "Free time difference calculator and world clock. See the current time, working hours, public holidays and best time to call any place in the world.",
+    "Globe At Once is a free time difference calculator and world clock. See the current time, working hours, public holidays and best time to call any place in the world.",
   alternates: { canonical: "/" },
   verification: {
     google: "dYaOy3ftRjrMG9gBnPEAy3kH2nQpb4gjiGNVVCLR6tI",
   },
   openGraph: {
-    title: "Time Difference Calculator and World Clock | Globe At Once",
+    title: "Globe At Once | Time Difference Calculator and World Clock",
     description:
-      "Free time difference calculator and world clock. See the current time, working hours, public holidays and best time to call any place in the world.",
+      "Globe At Once is a free time difference calculator and world clock. See the current time, working hours, public holidays and best time to call any place in the world.",
     url: SITE_URL,
     type: "website",
     siteName: "Globe At Once",
@@ -43,9 +47,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Time Difference Calculator and World Clock | Globe At Once",
+    title: "Globe At Once | Time Difference Calculator and World Clock",
     description:
-      "Free time difference calculator and world clock. See the current time, working hours, public holidays and best time to call any place in the world.",
+      "Globe At Once is a free time difference calculator and world clock. See the current time, working hours, public holidays and best time to call any place in the world.",
     images: [OG_IMAGE],
   },
 };
