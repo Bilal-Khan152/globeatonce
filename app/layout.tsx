@@ -29,6 +29,9 @@ export const metadata: Metadata = {
   description:
     "Free time difference calculator and world clock. See the current time, working hours, public holidays and best time to call any place in the world.",
   alternates: { canonical: "/" },
+  verification: {
+    google: "dYaOy3ftRjrMG9gBnPEAy3kH2nQpb4gjiGNVVCLR6tI",
+  },
   openGraph: {
     title: "Time Difference Calculator and World Clock | Globe At Once",
     description:
