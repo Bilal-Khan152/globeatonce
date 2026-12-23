@@ -5,14 +5,14 @@ import WorldMap from "@/components/WorldMap";
 import { HOME_PAIR_LINKS, OG_IMAGE, OG_IMAGE_META, SITE_URL } from "@/lib/seo-pairs";
 
 export const metadata: Metadata = {
-  title: "Time Difference Calculator and World Clock | Globe At Once",
+  title: "Globe At Once | Time Difference Calculator and World Clock",
   description:
-    "Free time difference calculator and world clock. What time is it there? See working hours, public holidays, clock changes and the best time to call, in one glance.",
+    "Globe At Once is a free time difference calculator and world clock. What time is it there? See working hours, public holidays, clock changes and the best time to call, in one glance.",
   alternates: { canonical: SITE_URL },
   openGraph: {
-    title: "Time Difference Calculator and World Clock | Globe At Once",
+    title: "Globe At Once | Time Difference Calculator and World Clock",
     description:
-      "What time is it there? Working hours, public holidays and the best time to call, in one glance.",
+      "Globe At Once answers one question: what time is it there? Working hours, public holidays and the best time to call, in one glance.",
     url: SITE_URL,
     type: "website",
     siteName: "Globe At Once",
@@ -20,9 +20,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Time Difference Calculator and World Clock | Globe At Once",
+    title: "Globe At Once | Time Difference Calculator and World Clock",
     description:
-      "What time is it there? Working hours, public holidays and the best time to call, in one glance.",
+      "Globe At Once answers one question: what time is it there? Working hours, public holidays and the best time to call, in one glance.",
     images: [OG_IMAGE],
   },
 };
@@ -98,16 +98,30 @@ const jsonLd = {
     {
       "@type": "WebSite",
       name: "Globe At Once",
+      alternateName: ["globeatonce", "GlobeAtOnce"],
       url: SITE_URL,
+      inLanguage: "en",
+      sameAs: ["https://github.com/Bilal-Khan152/globeatonce"],
       description:
-        "Time difference calculator and world clock with working hours, public holidays and best time to call.",
+        "Globe At Once is a time difference calculator and world clock with working hours, public holidays and best time to call.",
     },
     {
       "@type": "WebApplication",
       name: "Globe At Once",
+      alternateName: ["globeatonce", "GlobeAtOnce"],
       url: `${SITE_URL}/app`,
       applicationCategory: "UtilitiesApplication",
       operatingSystem: "Any",
+      isAccessibleForFree: true,
+      creator: {
+        "@type": "Person",
+        name: "Muhammad Bilal",
+        url: "https://muhammad-bilal-engineer.vercel.app/",
+        sameAs: [
+          "https://github.com/Bilal-Khan152",
+          "https://www.linkedin.com/in/muhammad-bilal-engineer/",
+        ],
+      },
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     },
     {
@@ -144,7 +158,7 @@ export default function HomePage() {
       <div className="grid items-center gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10">
         <div>
       <p className="kicker mt-8" style={{ color: "var(--accent)" }}>
-        The World Atlas
+        Globe At Once · The World Atlas
       </p>
       <h1 className="font-serif-d mt-2 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">
         Before you message them, know their time.
