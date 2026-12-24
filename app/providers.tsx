@@ -134,20 +134,8 @@ export default function Providers({ children }: { children: ReactNode }) {
           }}
         >
           {children}
-          <Toaster
-            position="top-right"
-            closeButton
-            duration={3200}
-            theme={dark ? "dark" : "light"}
-            toastOptions={{
-              classNames: {
-                toast: "almanac-toast",
-                title: "almanac-toast-title",
-                description: "almanac-toast-description",
-                closeButton: "almanac-toast-close",
-              },
-            }}
-          />
+          {/* Sonner default look as-is, only the position is set. */}
+          <Toaster position="top-right" />
         </ConfigProvider>
       </ThemeContext.Provider>
     </Provider>

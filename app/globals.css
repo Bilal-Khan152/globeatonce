@@ -186,13 +186,58 @@ input[type="checkbox"] {
   overflow-wrap: break-word;
   line-height: 1.9;
 }
+/* The loader globe is a floating sphere, not a picture in a ring:
+   no border, no hard shadow, transparent outside the circle. Depth
+   comes from the shading overlay and a soft ground shadow. */
+.loader-globe-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
 .loader-globe {
   width: clamp(170px, 28vw, 220px);
   height: clamp(170px, 28vw, 220px);
   flex: 0 0 auto;
-  border: 2px solid var(--ink);
-  box-shadow: 5px 5px 0 var(--shadow);
-  background: var(--paper-card);
+  background: transparent;
+  animation: loader-float 3.2s ease-in-out infinite alternate;
+}
+@keyframes loader-float {
+  from { transform: translateY(0); }
+  to { transform: translateY(-10px); }
+}
+/* Stronger sphere shading than the masthead: bright upper-left,
+   dark terminator on the right and lower edge, faint rim light. */
+.loader-globe-shade {
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.12) 34%, rgba(255,255,255,0) 55%),
+    radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 52%, rgba(20,8,40,0.28) 82%, rgba(20,8,40,0.55) 100%),
+    linear-gradient(105deg, rgba(255,255,255,0) 55%, rgba(20,8,40,0.38) 100%);
+  box-shadow:
+    inset -22px -18px 34px rgba(20,8,40,0.45),
+    inset 14px 12px 26px rgba(255,255,255,0.28),
+    inset -3px 0 6px rgba(255,214,170,0.35);
+}
+/* Soft elliptical contact shadow under the sphere, breathing with
+   the float. Blurred, never the hard almanac offset shadow. */
+.loader-globe-ground {
+  width: 62%;
+  height: 22px;
+  margin-top: 18px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(28,20,12,0.42) 0%, rgba(28,20,12,0.18) 55%, rgba(28,20,12,0) 75%);
+  filter: blur(6px);
+  animation: loader-ground 3.2s ease-in-out infinite alternate;
+}
+@keyframes loader-ground {
+  from { transform: scaleX(1); opacity: 0.9; }
+  to { transform: scaleX(0.82); opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader-globe,
+  .loader-globe-ground {
+    animation: none;
+  }
 }
 /* Same sliding surface as the masthead globe, turning faster here.
    The reduced-motion rule above already stops .logo-globe-strip. */
@@ -220,7 +265,7 @@ input[type="checkbox"] {
   to { left: 60%; }
 }
 
-/* ---------- almanac tooltip and toast ---------- */
+/* ---------- almanac tooltip ---------- */
 .ant-tooltip.almanac-tooltip .ant-tooltip-inner {
   background: var(--ink);
   color: var(--paper);
@@ -237,32 +282,37 @@ input[type="checkbox"] {
   background: var(--ink);
   border: 1px solid var(--accent);
 }
-[data-sonner-toaster] [data-sonner-toast].almanac-toast {
-  background: var(--paper-card) !important;
-  color: var(--ink) !important;
-  border: 1.5px solid var(--ink) !important;
-  border-left: 5px solid var(--accent) !important;
-  border-radius: 2px !important;
-  box-shadow: 4px 4px 0 var(--shadow) !important;
-  font-family: var(--font-sans), system-ui, sans-serif;
+/* Info icon beside the Search a city label */
+.city-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  border-radius: 9999px;
 }
-[data-sonner-toaster] [data-sonner-toast].almanac-toast[data-type="error"] {
-  border-left-color: var(--accent);
-}
-.almanac-toast-title {
+.city-info-btn:hover {
   color: var(--ink);
-  font-weight: 700;
 }
-.almanac-toast-description {
+.city-info-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Helpful empty state inside the city search dropdown */
+.city-search-empty {
+  padding: 10px 12px;
   color: var(--ink);
-  opacity: 0.78;
+  opacity: 0.85;
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: left;
+  white-space: normal;
 }
-.almanac-toast-close {
-  background: var(--paper-card);
-  color: var(--ink);
-  border-color: var(--ink);
-}
-
 /* antd pre-injection fallback sizing: even before the CSS-in-JS styles
    land, selects/inputs/buttons hold their final height and width, so a
    reload never shows collapsed fields. Values match the ConfigProvider
