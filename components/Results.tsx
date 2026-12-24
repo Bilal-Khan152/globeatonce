@@ -8,6 +8,8 @@ import dayjs from "dayjs";
 import { useDispatch, useSelector } from "react-redux";
 import { DAY_NAMES, findCountry } from "@/lib/data";
 import { trackEvent } from "@/lib/analytics";
+import AlmanacTooltip from "@/components/AlmanacTooltip";
+import { copyLinkWithToast } from "@/lib/copy-link";
 import {
   AppDispatch,
   RootState,
@@ -23,6 +25,7 @@ import {
   formatGap,
   formatOffset,
   formatShort,
+  formatTime,
   gapHours,
   hourLabel,
   nextClockChange,
@@ -146,7 +149,6 @@ export default function Results() {
   const [visitorHolidayResult, setVisitorHolidayResult] =
     useState<HolidayResult | null>(null);
   const [savedList, setSavedList] = useState(() => loadSaved());
-  const [copied, setCopied] = useState(false);
   const [showAllHolidays, setShowAllHolidays] = useState(false);
   const [futureDate, setFutureDate] = useState(() => {
     const d = new Date(Date.now() + 14 * 86400000);
@@ -455,19 +457,7 @@ export default function Results() {
         ? yourPlace.place
         : null;
     const url = `${window.location.origin}${window.location.pathname}${buildShareSearch(place, carryYourPlace)}`;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = url;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
-    }
-    trackEvent("share_copied", { places: 1 });
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    await copyLinkWithToast(url, 1);
   };
 
   const future = futureDate
@@ -505,7 +495,7 @@ export default function Results() {
           <Button className="btn-almanac" type={placeSaved ? "primary" : "default"} onClick={toggleSave}>
             {placeSaved ? "Saved ✓" : "Save this place"}
           </Button>
-          <Button className="btn-almanac" onClick={copyLink}>{copied ? "Link copied ✓" : "Copy link"}</Button>
+          <Button className="btn-almanac" onClick={copyLink}>Copy link</Button>
         </div>
       </div>
 
@@ -853,11 +843,30 @@ export default function Results() {
             </div>
           </div>
           <p className="mt-2 text-sm opacity-80">Today in {place.cityName}, half hour by half hour.</p>
-          <div className="flex flex-wrap gap-[2px] mt-3">
+          <div className="flex flex-wrap gap-[2px] mt-3" role="img" aria-label={`Best time to call chart for today in ${place.cityName}. Filled blocks show working hours overlap. One side active blocks are lighter.`}>
             {strip.map((s, i) => (
-              <div
+              <AlmanacTooltip
                 key={i}
-                title={formatShort(place.tz, s.startUtc, hourCycle)}
+                title={
+                  <>
+                    <strong>
+                      {formatShort(place.tz, s.startUtc, hourCycle)} to{" "}
+                      {formatTime(place.tz, new Date(s.startUtc.getTime() + 30 * 60000), hourCycle)}
+                    </strong>
+                    <span className="block">
+                      {s.fill >= 1
+                        ? "Both sides are in working hours."
+                        : s.fill > 0 && s.exactStart && s.exactEnd
+                          ? `Working overlap ${formatTime(place.tz, s.exactStart, hourCycle)} to ${formatTime(place.tz, s.exactEnd, hourCycle)}.`
+                          : s.oneSide
+                            ? "One side is active."
+                            : "Outside working overlap."}
+                    </span>
+                  </>
+                }
+              >
+              <div
+                aria-hidden="true"
                 style={{
                   flex: "1 1 0",
                   minWidth: 0,
@@ -873,6 +882,7 @@ export default function Results() {
                   border: "1px solid var(--box-border)",
                 }}
               />
+              </AlmanacTooltip>
             ))}
           </div>
           <div className="flex justify-between font-mono-d text-xs mt-1 opacity-70">
@@ -1115,7 +1125,7 @@ export default function Results() {
           <p className="mt-1 max-w-prose font-serif-d italic leading-snug">“{sharePreview}”</p>
         </div>
         <Button className="btn-almanac" type="primary" onClick={copyLink}>
-            {copied ? "Link copied ✓" : "Copy link to this page"}
+            Copy link to this page
           </Button>
         </section>
 

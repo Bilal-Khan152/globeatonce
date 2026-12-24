@@ -43,7 +43,7 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
       <>
         <p>
           A few choices are saved in your browser&apos;s local storage, on
-          your own device only: your saved places and their names, places you checked lately, your
+          your own device only: your saved places and their names, your
           chosen place, edited working hours, dark or light mode, and the
           12h or 24h clock choice.
         </p>
@@ -174,7 +174,7 @@ export default function PrivacyPage() {
         in your own browser and are never sent to us. The
         rest of this page says the same thing slowly, so nothing is hidden.
       </p>
-      <p className="kicker mt-4">Last updated: 23 December 2026</p>
+      <p className="kicker mt-4">Last updated: 24 December 2026</p>
 
       <div className="mt-8 grid gap-5 lg:grid-cols-2">
         {SECTIONS.map((s) => (

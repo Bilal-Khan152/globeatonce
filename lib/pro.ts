@@ -101,64 +101,6 @@ export function isSaved(
 }
 
 
-// ---------------------------------------------------------- recent places ---
-
-export interface RecentPlace {
-  countryCode: string;
-  countryName: string;
-  cityName: string;
-  tz: string;
-  workStart: number;
-  workEnd: number;
-}
-
-export const RECENT_KEY = "globeatonce:recentPlaces";
-
-/** Places checked lately, newest first, kept only in this browser. */
-export function loadRecent(storage?: StorageLike): RecentPlace[] {
-  const store =
-    storage ?? (typeof window !== "undefined" ? window.localStorage : null);
-  if (!store) return [];
-  try {
-    const raw = store.getItem(RECENT_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (p): p is RecentPlace =>
-        p &&
-        typeof p.countryCode === "string" &&
-        typeof p.cityName === "string" &&
-        typeof p.tz === "string",
-    );
-  } catch {
-    return [];
-  }
-}
-
-export function persistRecent(
-  places: RecentPlace[],
-  storage?: StorageLike,
-): RecentPlace[] {
-  const store =
-    storage ?? (typeof window !== "undefined" ? window.localStorage : null);
-  const seen = new Set<string>();
-  const next = [...places, ...loadRecent(storage)]
-    .filter((p) => {
-      const key = `${p.countryCode}|${p.cityName}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .slice(0, 6);
-  try {
-    store?.setItem(RECENT_KEY, JSON.stringify(next));
-  } catch {
-    // Storage unavailable — recents just do not persist.
-  }
-  return next;
-}
-
 // ------------------------------------------------------------ your place ---
 
 /** The visitor's own side of the comparison. */

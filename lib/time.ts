@@ -105,6 +105,15 @@ export function formatClock(tz: string, date: Date, cycle: HourCycle = "h23"): s
   }).format(date);
 }
 
+export function formatTime(tz: string, date: Date, cycle: HourCycle = "h23"): string {
+  return dtf(cycle === "h12" ? "en-US" : "en-GB", {
+    timeZone: tz,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: cycle,
+  }).format(date);
+}
+
 export function formatDateLine(tz: string, date: Date): string {
   return dtf("en-GB", {
     timeZone: tz,
