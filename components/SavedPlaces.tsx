@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, Input, Select } from "antd";
 import { useDispatch, useSelector } from "react-redux";
 import { COUNTRIES, findCountry } from "@/lib/data";
+import AlmanacTooltip from "@/components/AlmanacTooltip";
 import {
   HolidayResult,
   OverlapPerson,
@@ -31,6 +32,7 @@ import {
   formatDateLine,
   formatGap,
   formatShort,
+  formatTime,
   gapHours,
   hourLabel,
   statusNow,
@@ -753,12 +755,37 @@ export default function SavedPlaces() {
             <div className="card-dashed mt-3 p-3">
               <div
                 className="grid gap-[2px]"
+                role="img"
+                aria-label="Group call chart for today in your time. Filled blocks show when everyone is in working hours."
                 style={{ gridTemplateColumns: "repeat(48, minmax(0, 1fr))" }}
               >
-                {strip.map((s, i) => (
-                  <div
+                {strip.map((s, i) => {
+                  const activeNames = [visitor, ...people]
+                    .filter((_, personIndex) => s.okSegments[personIndex])
+                    .map((person) => person.name);
+                  return (
+                  <AlmanacTooltip
                     key={i}
-                    title={`${formatShort(visitorTz, s.startUtc, hourCycle)} your time`}
+                    title={
+                      <>
+                        <strong>
+                          {formatShort(visitorTz, s.startUtc, hourCycle)} to{" "}
+                          {formatTime(visitorTz, new Date(s.startUtc.getTime() + 30 * 60000), hourCycle)} your time
+                        </strong>
+                        <span className="block">
+                          {s.fill >= 1
+                            ? "Everyone is in working hours."
+                            : s.fill > 0 && s.exactStart && s.exactEnd
+                              ? `Everyone overlaps ${formatTime(visitorTz, s.exactStart, hourCycle)} to ${formatTime(visitorTz, s.exactEnd, hourCycle)} your time.`
+                              : activeNames.length > 0
+                                ? `In working hours: ${activeNames.join(", ")}.`
+                                : "Outside working overlap."}
+                        </span>
+                      </>
+                    }
+                  >
+                  <div
+                    aria-hidden="true"
                     style={{
                       height: 26,
                       background:
@@ -770,7 +797,9 @@ export default function SavedPlaces() {
                       border: "1px solid var(--box-border)",
                     }}
                   />
-                ))}
+                  </AlmanacTooltip>
+                  );
+                })}
               </div>
               <div className="flex justify-between font-mono-d text-xs mt-1 opacity-70">
                 <span>{hourLabel(0, hourCycle)}</span>

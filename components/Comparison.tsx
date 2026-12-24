@@ -18,6 +18,7 @@ import {
   savedId,
 } from "@/lib/pro";
 import { trackEvent } from "@/lib/analytics";
+import { copyLinkWithToast } from "@/lib/copy-link";
 import {
   AppDispatch,
   PlaceInput,
@@ -49,7 +50,6 @@ export default function Comparison() {
   const yourPlace = useSelector((s: RootState) => s.yourPlace);
   const [now, setNow] = useState(() => new Date());
   const [savedList, setSavedList] = useState(() => loadSaved());
-  const [copied, setCopied] = useState(false);
   const [holidayByCountry, setHolidayByCountry] = useState<
     Record<string, HolidayResult>
   >({});
@@ -115,19 +115,7 @@ export default function Comparison() {
         ? yourPlace.place
         : null;
     const url = `${window.location.origin}${window.location.pathname}${buildMultiShareSearch(places, carryYourPlace)}`;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = url;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
-    }
-    trackEvent("share_copied", { places: places.length });
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    await copyLinkWithToast(url, places.length);
   };
 
   const visitorStatus = visitorCountry
@@ -160,7 +148,7 @@ export default function Comparison() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={copyLink}>
-            {copied ? "Link copied ✓" : "Copy link"}
+            Copy link
           </Button>
           <Button
             className="calendar-btn"

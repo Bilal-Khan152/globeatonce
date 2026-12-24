@@ -163,19 +163,21 @@ input[type="checkbox"] {
   }
 }
 
-/* ---------- custom loader: an orrery clock ---------- */
+/* ---------- custom loader: the Globe At Once globe ---------- */
 .loader-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 28px;
   width: 100%;
   max-width: 42rem;
+  min-height: clamp(520px, calc(100dvh - 180px), 720px);
   margin-inline: auto;
-  padding-inline: 1rem;
+  padding: 2rem 1rem;
   text-align: center;
 }
-/* caption: never wider than the screen — wraps centered instead of
+/* caption: never wider than the screen, wraps centered instead of
    clipping at the edge (the kicker letter-spacing makes it long) */
 .loader-caption {
   max-width: 100%;
@@ -184,95 +186,22 @@ input[type="checkbox"] {
   overflow-wrap: break-word;
   line-height: 1.9;
 }
-.orrery {
-  width: 190px;
-  height: 190px;
-  overflow: visible;
+.loader-globe {
+  width: clamp(170px, 28vw, 220px);
+  height: clamp(170px, 28vw, 220px);
+  flex: 0 0 auto;
+  border: 2px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--shadow);
+  background: var(--paper-card);
 }
-.orrery-shadow { fill: var(--shadow); }
-.orrery-face {
-  fill: var(--paper-card);
-  stroke: var(--ink);
-  stroke-width: 2;
-}
-.orrery-cross {
-  stroke: var(--rule);
-  stroke-width: 1;
-  opacity: 0.7;
-}
-.orrery-orbit-path {
-  fill: none;
-  stroke: var(--box-border);
-  stroke-width: 1;
-  stroke-dasharray: 4 4;
-}
-.orrery-orbit-path-inner { opacity: 0.55; }
-.orrery-hand line {
-  stroke: var(--ink);
-  stroke-width: 3;
-}
-.orrery-dot {
-  fill: #f5c044;
-  stroke: var(--ink);
-  stroke-width: 2;
-}
-.orrery-dot-inner { fill: var(--ink); }
-.orrery-sun {
-  fill: var(--accent);
-  stroke: var(--ink);
-  stroke-width: 2;
-}
-/* rotating groups turn around the shared center (100, 100) */
-.orrery-hand,
-.orrery-spin,
-.orrery-spin-rev {
-  transform-box: view-box;
-  transform-origin: 100px 100px;
-}
-.orrery-hand { animation: sweep 6s linear infinite; }
-.orrery-spin { animation: sweep 2.4s linear infinite; }
-.orrery-spin-rev { animation: sweep-rev 1.6s linear infinite; }
-@keyframes sweep {
-  to { transform: rotate(360deg); }
-}
-@keyframes sweep-rev {
-  to { transform: rotate(-360deg); }
-}
-.flip-digits {
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-  gap: 6px;
-  font-family: var(--font-mono), monospace;
-  font-weight: 700;
-  font-size: 22px;
-  line-height: 1;
-}
-.flip-digits span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 3.4rem;
-  background: var(--ink);
-  color: var(--paper);
-  padding: 8px 10px;
-  border-radius: 2px;
-  animation: flipin 0.9s ease-in-out infinite alternate;
-}
-/* the colon tile: same height, narrower, no flip delay offset */
-.flip-digits span:nth-child(2) {
-  min-width: 1.6rem;
-  padding-inline: 2px;
-}
-.flip-digits span:nth-child(2) { animation-delay: 0.15s; }
-.flip-digits span:nth-child(3) { animation-delay: 0.3s; }
-.flip-digits span:nth-child(4) { animation-delay: 0.45s; }
-@keyframes flipin {
-  from { transform: rotateX(0deg); }
-  to { transform: rotateX(38deg); background: var(--accent); }
+/* Same sliding surface as the masthead globe, turning faster here.
+   The reduced-motion rule above already stops .logo-globe-strip. */
+.loader-globe-strip {
+  animation-duration: 4s;
 }
 .loader-line {
   width: 210px;
+  max-width: 70vw;
   height: 2px;
   background: var(--rule);
   overflow: hidden;
@@ -289,6 +218,49 @@ input[type="checkbox"] {
 @keyframes slide {
   from { left: 0; }
   to { left: 60%; }
+}
+
+/* ---------- almanac tooltip and toast ---------- */
+.ant-tooltip.almanac-tooltip .ant-tooltip-inner {
+  background: var(--ink);
+  color: var(--paper);
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  box-shadow: 3px 3px 0 var(--shadow);
+  padding: 8px 10px;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.ant-tooltip.almanac-tooltip .ant-tooltip-arrow::before {
+  background: var(--ink);
+  border: 1px solid var(--accent);
+}
+[data-sonner-toaster] [data-sonner-toast].almanac-toast {
+  background: var(--paper-card) !important;
+  color: var(--ink) !important;
+  border: 1.5px solid var(--ink) !important;
+  border-left: 5px solid var(--accent) !important;
+  border-radius: 2px !important;
+  box-shadow: 4px 4px 0 var(--shadow) !important;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+[data-sonner-toaster] [data-sonner-toast].almanac-toast[data-type="error"] {
+  border-left-color: var(--accent);
+}
+.almanac-toast-title {
+  color: var(--ink);
+  font-weight: 700;
+}
+.almanac-toast-description {
+  color: var(--ink);
+  opacity: 0.78;
+}
+.almanac-toast-close {
+  background: var(--paper-card);
+  color: var(--ink);
+  border-color: var(--ink);
 }
 
 /* antd pre-injection fallback sizing: even before the CSS-in-JS styles

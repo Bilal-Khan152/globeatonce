@@ -76,7 +76,7 @@ export const COUNTRIES: Country[] = [
   c("Poland", "PL", [["Warsaw", "Europe/Warsaw"], ["Krakow", "Europe/Warsaw"]]),
   c("Greece", "GR", [["Athens", "Europe/Athens"]]),
   c("Turkey", "TR", [["Istanbul", "Europe/Istanbul"], ["Ankara", "Europe/Istanbul"]]),
-  c("United Arab Emirates", "AE", [["Dubai", "Asia/Dubai"], ["Abu Dhabi", "Asia/Dubai"]]),
+  c("United Arab Emirates", "AE", [["Dubai", "Asia/Dubai"], ["Abu Dhabi", "Asia/Dubai"], ["Sharjah", "Asia/Dubai"]]),
   c("Saudi Arabia", "SA", [["Riyadh", "Asia/Riyadh"], ["Jeddah", "Asia/Riyadh"]], [5, 6]),
   c("Qatar", "QA", [["Doha", "Asia/Qatar"]], [5, 6]),
   c("Kuwait", "KW", [["Kuwait City", "Asia/Kuwait"]], [5, 6]),
