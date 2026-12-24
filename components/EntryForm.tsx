@@ -369,7 +369,7 @@ export default function EntryForm() {
               boxShadow: "4px 4px 0 var(--shadow)",
             }}
           >
-            {rows.length > 1 ? "COMPARE TIME →" : "FIND A CALL WINDOW →"}
+            {rows.length > 1 ? "COMPARE PLACES →" : "SEE PLACE DETAILS →"}
           </Button>
           <p className="text-center text-sm opacity-70">
             No account needed.
