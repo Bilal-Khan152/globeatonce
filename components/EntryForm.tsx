@@ -7,6 +7,10 @@ import { COUNTRIES, findCountry } from "@/lib/data";
 import { SavedPlace, loadSaved } from "@/lib/pro";
 import { setPlaces, AppDispatch } from "@/lib/store";
 import { trackEvent } from "@/lib/analytics";
+import AlmanacTooltip from "@/components/AlmanacTooltip";
+
+const CITY_LIST_INFO =
+  "We list main cities for each time zone, not every city. If your city is not here, pick a main city near it in the same time zone. The time will be the same.";
 
 const MAX_PLACES = 6;
 
@@ -27,6 +31,12 @@ export default function EntryForm() {
   // Search a city is the main field for every place.
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [saved, setSaved] = useState<SavedPlace[]>([]);
+  // Touch screens fire hover before tap, which would toggle the info
+  // tooltip straight back off. On those, tap (click) alone controls it.
+  const [touchOnly, setTouchOnly] = useState(false);
+  useEffect(() => {
+    setTouchOnly(window.matchMedia("(hover: none)").matches);
+  }, []);
   useEffect(() => {
     try {
       localStorage.removeItem("globeatonce:recentPlaces");
@@ -188,18 +198,51 @@ export default function EntryForm() {
                   </div>
                 )}
                 <div>
-                  <label
-                    className="kicker block mb-2"
-                    htmlFor={`entry-city-search-${row.id}`}
-                  >
-                    Search a city
-                  </label>
+                  <div className="mb-2 flex items-center gap-1.5">
+                    <label
+                      className="kicker"
+                      htmlFor={`entry-city-search-${row.id}`}
+                    >
+                      Search a city
+                    </label>
+                    <AlmanacTooltip
+                      title={CITY_LIST_INFO}
+                      trigger={touchOnly ? ["click"] : ["hover", "focus", "click"]}
+                    >
+                      <button
+                        type="button"
+                        aria-label="Why some cities are not listed"
+                        className="city-info-btn"
+                      >
+                        <svg
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          aria-hidden
+                        >
+                          <circle cx="12" cy="12" r="10" />
+                          <line x1="12" y1="11" x2="12" y2="16" />
+                          <line x1="12" y1="8" x2="12.01" y2="8" />
+                        </svg>
+                      </button>
+                    </AlmanacTooltip>
+                  </div>
                   <Select
                     id={`entry-city-search-${row.id}`}
                     className="w-full"
                     showSearch
                     allowClear
                     placeholder="Start typing a city, for example London"
+                    notFoundContent={
+                      <div className="city-search-empty">
+                        No city found. Try a main city near it. Same time
+                        zone means same time.
+                      </div>
+                    }
                     value={
                       row.countryCode && row.cityName
                         ? `${row.countryCode}|${row.cityName}`
