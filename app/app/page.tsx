@@ -98,7 +98,9 @@ export default function Home() {
 
   useEffect(() => {
     if (place.phase === "loading") {
-      const t = setTimeout(() => dispatch(showResults()), 1900);
+      // Slightly longer than the loader globe's 2.8s full turn, so the
+      // whole rotation completes just before results appear.
+      const t = setTimeout(() => dispatch(showResults()), 2900);
       return () => clearTimeout(t);
     }
   }, [place.phase, dispatch]);

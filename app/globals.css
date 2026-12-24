@@ -240,9 +240,11 @@ input[type="checkbox"] {
   }
 }
 /* Same sliding surface as the masthead globe, turning faster here.
-   The reduced-motion rule above already stops .logo-globe-strip. */
+   One full turn takes 2.8s, matching the 2.9s loading time in
+   app/app/page.tsx. The reduced-motion rule above already stops
+   .logo-globe-strip. */
 .loader-globe-strip {
-  animation-duration: 4s;
+  animation-duration: 2.8s;
 }
 .loader-line {
   width: 210px;
