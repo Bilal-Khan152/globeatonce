@@ -4,13 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Select, Button } from "antd";
 import { useDispatch } from "react-redux";
 import { COUNTRIES, findCountry } from "@/lib/data";
-import {
-  RecentPlace,
-  SavedPlace,
-  loadRecent,
-  loadSaved,
-  persistRecent,
-} from "@/lib/pro";
+import { SavedPlace, loadSaved } from "@/lib/pro";
 import { setPlaces, AppDispatch } from "@/lib/store";
 import { trackEvent } from "@/lib/analytics";
 
@@ -32,10 +26,13 @@ export default function EntryForm() {
   // Country + city dropdowns stay collapsed behind a small link.
   // Search a city is the main field for every place.
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
-  const [recent, setRecent] = useState<RecentPlace[]>([]);
   const [saved, setSaved] = useState<SavedPlace[]>([]);
   useEffect(() => {
-    setRecent(loadRecent());
+    try {
+      localStorage.removeItem("globeatonce:recentPlaces");
+    } catch {
+      // Storage unavailable. Nothing else to clear.
+    }
     setSaved(loadSaved());
   }, []);
 
@@ -102,7 +99,6 @@ export default function EntryForm() {
       seen.add(key);
       return true;
     });
-    persistRecent(unique);
     trackEvent("place_checked", { places: unique.length });
     dispatch(setPlaces(unique));
   };
@@ -116,7 +112,6 @@ export default function EntryForm() {
     workEnd: number;
   }) => {
     const place = { label: "", ...p };
-    persistRecent([place]);
     dispatch(setPlaces([place]));
   };
 
@@ -142,29 +137,9 @@ export default function EntryForm() {
           <em className="font-semibold">One, or up to six.</em>
         </h2>
 
-        {(recent.length > 0 || saved.length > 0) && (
+        {saved.length > 0 && (
           <div className="mt-5">
-            {recent.length > 0 && (
-              <>
-                <p className="kicker mb-2 opacity-70">Recent places</p>
-                <ul className="mb-3 flex flex-wrap gap-2">
-                  {recent.map((p) => (
-                    <li key={`${p.countryCode}|${p.cityName}`}>
-                      <button
-                        type="button"
-                        onClick={() => openPlace(p)}
-                        className="cursor-pointer border px-3 py-1.5 text-sm font-semibold"
-                        style={{ borderColor: "var(--ink)", background: "var(--paper-card)", boxShadow: "2px 2px 0 var(--shadow)" }}
-                      >
-                        {p.cityName}, {p.countryName}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {saved.length > 0 && (
-              <>
+            <>
                 <p className="kicker mb-2 opacity-70">Saved places</p>
                 <ul className="flex flex-wrap gap-2">
                   {saved.map((p) => (
@@ -180,8 +155,7 @@ export default function EntryForm() {
                     </li>
                   ))}
                 </ul>
-              </>
-            )}
+            </>
           </div>
         )}
 

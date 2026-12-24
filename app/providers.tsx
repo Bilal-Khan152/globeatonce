@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Provider } from "react-redux";
 import { ConfigProvider, theme as antdTheme } from "antd";
+import { Toaster } from "sonner";
 import { initHourCycle, store } from "@/lib/store";
 
 export type ThemeMode = "light" | "dark";
@@ -133,6 +134,20 @@ export default function Providers({ children }: { children: ReactNode }) {
           }}
         >
           {children}
+          <Toaster
+            position="top-right"
+            closeButton
+            duration={3200}
+            theme={dark ? "dark" : "light"}
+            toastOptions={{
+              classNames: {
+                toast: "almanac-toast",
+                title: "almanac-toast-title",
+                description: "almanac-toast-description",
+                closeButton: "almanac-toast-close",
+              },
+            }}
+          />
         </ConfigProvider>
       </ThemeContext.Provider>
     </Provider>
