@@ -14,7 +14,7 @@ export const SITE_URL = (
 ).replace(/\/$/, "");
 
 // Share picture shown when a link is sent on WhatsApp, LinkedIn and similar.
-export const OG_IMAGE = `${SITE_URL}/og.png`;
+export const OG_IMAGE = `${SITE_URL}/og-v2.png`;
 export const OG_IMAGE_META = {
   url: OG_IMAGE,
   width: 1200,
